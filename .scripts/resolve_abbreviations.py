@@ -14,6 +14,7 @@
 """
 import argparse
 from datetime import datetime
+import hashlib
 import json
 import re
 import sys
@@ -179,27 +180,46 @@ def _load_maintenance_scope(receipt_arg: str) -> tuple[Path, dict, set[str]]:
     return receipt_path, receipt, tokens
 
 
+def ambiguity_marker(repo: Path, candidate: dict) -> Path:
+    """Scope an unresolved decision to the evidence the reviewer actually saw."""
+    ordered = dict(candidate)
+    ordered['occurrences'] = sorted(candidate.get('occurrences', []),
+                                    key=lambda row: json.dumps(row, sort_keys=True))
+    digest = hashlib.sha256(json.dumps(ordered, sort_keys=True).encode()).hexdigest()
+    return repo / "temp" / "abbreviation-review" / "ambiguous" / digest
+
+
 def _close_maintenance_receipt(receipt_path: Path, receipt: dict,
                                review_tokens: set[str], report: dict,
                                remaining_entries: list[dict]) -> dict:
-    remaining_review = [
-        entry for entry in remaining_entries if entry.get("token") in review_tokens
-    ]
-    remaining_tokens = sorted({entry["token"] for entry in remaining_review})
     component = receipt.setdefault("components", {}).setdefault("abbreviations", {})
+    reused = set(component.get("reused_ambiguous_tokens", []))
+    tracked = review_tokens | reused
+    remaining_review = [entry for entry in remaining_entries if entry.get("token") in tracked]
+    remaining_tokens = {entry["token"] for entry in remaining_review}
+    ambiguous = {entry["token"] for entry in report.get("remaining", [])
+                 if entry.get("resolution_kind") == "ambiguous"}
+    if ambiguous:
+        review = json.loads((REPO / component["review_file"]).read_text(encoding="utf-8"))
+        for candidate in review["candidates"]:
+            if candidate["token"] in ambiguous:
+                marker = ambiguity_marker(REPO, candidate)
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.touch()
+    pending_review = (remaining_tokens & review_tokens) - ambiguous
     component.update({
-        "status": "agent_required" if remaining_tokens else "completed",
+        "status": "agent_required" if pending_review else "completed",
         "remaining": len(remaining_review),
         "remaining_tokens": len(remaining_tokens),
         "remaining_occurrences": len(remaining_review),
         "warning_count": len(remaining_tokens),
         "applied_decisions": report.get("applied", []),
     })
-    if not remaining_tokens:
+    if not pending_review:
         component.pop("next_action", None)
     actions = [
         action for action in receipt.get("actions", [])
-        if not (action.get("component") == "abbreviations" and not remaining_tokens)
+        if not (action.get("component") == "abbreviations" and not pending_review)
     ]
     receipt["actions"] = actions
     errors = receipt.get("errors", [])

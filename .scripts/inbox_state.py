@@ -180,16 +180,31 @@ def _artifact_digest(repo: Path, key: str, value: str) -> dict:
     return _path_digest(repo, value)
 
 
-def build_verification_receipt(state: dict, repo: Path | None = None) -> dict:
+def build_verification_receipt(state: dict, repo: Path | None = None, *, legacy_raw_directory: bool = False) -> dict:
     """Bind one terminal outcome to its stable state and declared final artifacts."""
     repo = Path(repo or REPO)
     internal_status = validate_status(state)
     workflow_status = public_workflow_status(state)
     artifact_keys = ("raw_dir", "wiki_path", "receipt_path", "report_path")
+    document_files = []
+    if (not legacy_raw_directory and state.get("pipeline_script") == "ingest_document.py"
+            and state.get("raw_dir") and state.get("source_filename")):
+        # A document may share its Raw directory with unrelated transactions.
+        document_files = list(dict.fromkeys(name for name in (
+            state["source_filename"], state.get("locator_source_filename"), state.get("source_context_filename"),
+        ) if name))
+        artifact_keys = ("wiki_path", "receipt_path", "report_path")
     artifacts = {
         key: _artifact_digest(repo, key, str(state.get(key) or ""))
         for key in artifact_keys if state.get(key)
     }
+    for name in document_files:
+        path = Path(state["raw_dir"]) / name
+        if Path(name).name == name and not (repo / path).is_symlink() and (repo / path).is_file():
+            entry = _path_digest(repo, path.as_posix())
+        else:
+            entry = {"path": path.as_posix(), "exists": False, "sha256": "", "kind": "invalid"}
+        artifacts[f"raw_file:{name}"] = entry
     for index, page in enumerate(state.get("long_document_pages", [])):
         artifacts[f"chapter_{index + 1}"] = _artifact_digest(repo, "wiki_path", page["wiki_path"])
     receipt_values = {
@@ -249,8 +264,10 @@ def build_verification_receipt(state: dict, repo: Path | None = None) -> dict:
 
 def verify_receipt(state: dict, repo: Path | None = None) -> dict:
     """Recompute the final receipt; stale or tampered receipts fail closed."""
-    current = build_verification_receipt(state, repo)
     stored = state.get("verification_receipt")
+    # Historical receipts bind the entire directory. Verify using their original contract.
+    legacy_directory = isinstance(stored, dict) and "raw_dir" in (stored.get("artifacts") or {})
+    current = build_verification_receipt(state, repo, legacy_raw_directory=legacy_directory)
     if current["status"] != "PASS":
         return current
     if not isinstance(stored, dict) or stored.get("schema") != VERIFICATION_RECEIPT_VERSION:

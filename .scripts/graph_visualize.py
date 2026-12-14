@@ -29,6 +29,8 @@ def parser(*, add_help=True):
     p.add_argument('-o', '--output')
     p.add_argument('--html', action='store_true', help='Generate interactive local HTML')
     p.add_argument('--graph', choices=['main','private'], default='main')
+    p.add_argument('--atlas', choices=['academic','admin','teaching','business','private'],
+                   help='Show all traceable relationships with primary Raw sources in this domain')
     group = p.add_mutually_exclusive_group()
     group.add_argument('--node', help='Exact node path')
     group.add_argument('--query', help='Literal topic keyword in node title/path; multiple terms use AND')
@@ -110,6 +112,8 @@ def source_link(locator, output, scope):
     raw = Path(path)
     if raw.is_absolute(): return {'locator':text,'href':None}
     roots = [REPO/'private/raw',REPO/'private/wiki'] if scope=='private' else [REPO/d/k for d in ('academic','admin','teaching','business') for k in ('raw','wiki')]
+    if scope not in ('main', 'private'):
+        roots = [REPO/scope/'raw']
     for candidate in (REPO/raw, Path(str(REPO/raw)+'.md')):
         target = candidate.resolve()
         if target.is_file() and any(target.is_relative_to(root) for root in roots):
@@ -211,15 +215,28 @@ def output_path(args):
 def run(args):
     import networkx as nx
     require(50<=args.dpi<=300,'dpi must be 50..300')
+    if args.atlas:
+        import graph_atlas
+        require((args.atlas == 'private') == (args.graph == 'private'),
+                'Private atlas requires --graph private and --atlas private')
+        require(args.query is None and not args.types and not args.predicates and not args.sim
+                and (args.radius, args.max_nodes, args.max_edges) == (1, 80, 200),
+                'Atlas supports --node for focus. Neighborhood filters require local view.')
     output=output_path(args)
     db=Path(gl.PRIVATE_GRAPH_DB if args.graph=='private' else gl.GRAPH_DB)
     conn=gl.connect(db,read_only=True)
     try:
         conn.execute('BEGIN')
-        graph=build_graph(conn,args)
+        if args.atlas:
+            data = graph_atlas.read_atlas(conn, args, lambda loc: source_link(loc, output, args.atlas))
+        else:
+            graph=build_graph(conn,args)
     finally: conn.close()
-    positions=nx.spring_layout(graph,seed=42,iterations=80)
-    data=payload(graph,positions,output,args.graph)
+    if args.atlas:
+        graph_atlas.layout(data)
+    else:
+        positions=nx.spring_layout(graph,seed=42,iterations=80)
+        data=payload(graph,positions,output,args.graph)
     data['database']=str(db.relative_to(REPO)) if db.is_relative_to(REPO) else str(db)
     output.parent.mkdir(parents=True,exist_ok=True)
     created_output = created_manifest = False
@@ -227,11 +244,15 @@ def run(args):
         if args.html:
             with output.open('x',encoding='utf-8') as f:
                 created_output = True
-                f.write(HTML.replace('__DATA__',json.dumps(data,ensure_ascii=False).replace('<','\\u003c')))
+                template = graph_atlas.HTML if args.atlas else HTML
+                f.write(template.replace('__DATA__',json.dumps(data,ensure_ascii=False).replace('<','\\u003c')))
         else:
             with output.open('xb'):
                 created_output = True
-            render_png(graph,positions,output,args)
+            if args.atlas:
+                graph_atlas.render_png(data, output, args.dpi)
+            else:
+                render_png(graph,positions,output,args)
         data['artifact_sha256']=hashlib.sha256(output.read_bytes()).hexdigest()
         with output.with_suffix('.json').open('x',encoding='utf-8') as f:
             created_manifest = True

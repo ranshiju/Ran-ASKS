@@ -26,7 +26,7 @@ SIDECAR_PATTERNS = (
 )
 TEXT_COMPANION_SUFFIXES = {".md", ".txt"}
 BINARY_SOURCE_SUFFIXES = {
-    ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx",
+    ".mht", ".mhtml", ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx",
     ".wav", ".mp3", ".m4a", ".mp4",
 } | IMAGE_SUFFIXES
 

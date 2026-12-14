@@ -359,6 +359,74 @@ class StateTests(unittest.TestCase):
             self.assertNotIn('llm_structured', source)
             self.assertNotIn('load_visual_env(', source)
 
+    def test_presentation_kind_changes_the_committed_brief_and_page_guidance(self):
+        plan = ps.example_plan()
+        generic = self.store.prepare('s1', 'content')['context']
+        self.assertNotIn('presentation_kind', generic)
+        self.assertNotIn('lesson', generic)
+        for usage, section, task in [
+            ('teaching', '教学课件的叙事、知识密度与版式', '比较 MixT 运算量和答题表现，再预测多换一块的结果'),
+            ('academic', '学术论文报告的叙事与风格', '交代 MixT 局部近似及基准，展示收益、代价与适用条件'),
+        ]:
+            plan['presentation_kind'] = usage
+            plan['slides']['s1']['task'] = task
+            self.apply('set-plan', None, plan)
+            self.assertNotIn('content', self.store.read()['session']['approval_records']['s1'])
+            self.apply('set-content', payload=content())
+            self.apply('approve-content', payload=approval(self.store, 's1', 'content'))
+            for kind in ('content', 'design'):
+                job = self.store.prepare('s1', kind)
+                self.assertEqual(job['context']['presentation_kind'], usage)
+                self.assertEqual('lesson' in job['context'], usage == 'teaching')
+                self.assertEqual(job['context']['nearby_slides'][0]['task'], task)
+                self.assertEqual(job['protocol']['purpose_guidance']['section'], section)
+        with self.assertRaises(ps.StateError):
+            self.apply('set-plan', None, dict(plan, presentation_kind='unknown'))
+
+    def test_lesson_follows_revision_order_and_distinguishes_drafts_from_plans(self):
+        plan = dict(ps.example_plan(), presentation_kind='teaching', purpose='从观测判断转向')
+        plan['slides']['s3']['time_budget_seconds'] = 90
+        self.apply('set-plan', None, plan)
+        self.apply('reorder', None, {'slide_order': ['s3', 's1', 's2']})
+        self.apply('set-content', 's3', content('s3', '哪些时刻测得速度？'))
+        job = self.store.prepare('s1', 'content')
+        lesson = job['context']['lesson']
+        self.assertEqual(lesson['purpose'], plan['purpose'])
+        self.assertEqual((lesson['duration_minutes'], lesson['planned_seconds']), (3, 210))
+        self.assertEqual([(s['slide_id'], s['title']) for s in lesson['outline']],
+                         [('s3', '哪些时刻测得速度？'), ('s1', None), ('s2', None)])
+        self.assertEqual(lesson['outline'][0]['stage'], 'content_review')
+        self.assertEqual([i['name'] for i in job['inputs']], ['committed_plan', 'previous_content'])
+        previous = self.repo / job['inputs'][1]['path']
+        self.apply('set-content', 's3', content('s3', '比较带符号的速度'))
+        self.apply('set-content', 's2', content('s2', '转向区间能否缩小？'))
+        self.apply('set-content', payload=content())
+        self.apply('approve-content', payload=approval(self.store, 's1', 'content'))
+        job = self.store.prepare('s1', 'design')
+        paths = {i['name']: self.repo / i['path'] for i in job['inputs']}
+        self.assertEqual(ps.load_json(previous)['title'], '哪些时刻测得速度？')
+        self.assertEqual(ps.load_json(paths['previous_content'])['title'], '比较带符号的速度')
+        self.assertEqual(ps.load_json(paths['next_content'])['slide_id'], 's2')
+        self.assertEqual(ps.load_json(paths['approved_content'])['slide_id'], 's1')
+        self.assertEqual(job['context']['lesson']['outline'][1]['stage'], 'design_review')
+        self.assertNotIn('Synthetic fixture only', json.dumps(job['context']))
+        for sid, absent in [('s3', 'previous_content'), ('s2', 'next_content')]:
+            self.assertNotIn(absent, [i['name'] for i in self.store.prepare(sid, 'content')['inputs']])
+        self.apply('set-plan', None, dict(plan, presentation_kind='academic'))
+        self.assertEqual([i['name'] for i in self.store.prepare('s1', 'content')['inputs']], ['committed_plan'])
+
+    def test_prepare_context_follows_committed_order(self):
+        self.apply('reorder', None, {'slide_order': ['s3', 's1', 's2']})
+        for sid, expected in [('s3', ['s3', 's1']), ('s1', ['s3', 's1', 's2']), ('s2', ['s1', 's2'])]:
+            context = self.store.prepare(sid, 'content')['context']
+            self.assertEqual(context['current_slide'], sid)
+            self.assertEqual(context['audience'], ps.example_plan()['audience'])
+            self.assertEqual(context['key_message'], ps.example_plan()['key_message'])
+            self.assertEqual(context['nearby_slides'], [
+                {'slide_id': page, 'task': ps.example_plan()['slides'][page]['task']}
+                for page in expected
+            ])
+
     def test_design_prepare_requires_explicit_layout_and_preserves_existing_design(self):
         self.apply('set-content', payload=content())
         self.apply('approve-content', payload=approval(self.store, 's1', 'content'))

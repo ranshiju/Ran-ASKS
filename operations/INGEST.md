@@ -106,6 +106,8 @@ Wiki 确定性写入 `source_type: ocr`、复核状态与正文限制，不将�
 
 ### 长文动态颗粒度（综述、书籍、长政策）
 
+证据笔记给出摘要、物理行号与逐字引文，章节和总览分别提交页面与语义槽。单行三元组字符串数组可无损转成现有语义槽文本，再经原页面及关系校验。缺少引文、错引和超长笔记返回各自的问题。过长表格行须改引有界、能支持主张的来源位置。
+
 默认仍是“一份 raw → 一张来源页”，不因字数直接拆页。通用文档入口自动调用 `long_document_plan.py` 与 `long_document_ingest.py`，无需手动编排章节事务。
 
 ```bash
@@ -990,7 +992,7 @@ python3 .scripts/re_ingest.py --manifest            # 全量（忽略版本）
 
 **用户申明与精确重复**：非空 `inbox/facts-pending.md` 由统一入口识别为 `user-assertions`，`--run` 经 `.scripts/ingest_user_assertions.py --prepare` 返回哈希绑定的 `prepared + agent-task-v1` proposal workspace。当前宿主只提交目标 Wiki 内容与逐 fact-ID 关系提案；`--apply` 统一完成 Raw 追加、Wiki 更新、副本 Graph 增量编译（保留既有语义边）、`ingest_check --graph`、pending 清理和 receipt，失败补偿回滚，不允许 Agent 手工跨层写入。源指纹精确重复须在受管 Raw 路径和 inbox/Raw 双方 SHA-256 复核一致后，写 `temp/inbox-duplicate-receipts/` 并移入可恢复废纸篓；近似重复、路径越界或哈希变化均不得自动清理。报告分别统计 `duplicates`、`awaiting_agent`、`pending` 与真实 `failed`，Agent task 不触发失败退出码。
 
-**通用文档来源日期**：`ingest_document.py` 的 `date` 表示来源文档日期，Agent/API 共用确定性解析：依次读取原始文件名、正文明确标注为整理/编制/成文/签发/发布/更新的日期、`inbox/` 内由近到远的子文件夹名。文件名和文件夹名支持点、横线、下划线分隔的完整日期、紧凑 `YYYYMMDD` 和中文年月日，并校验日历合法性；正文日期同时校验数字边界，不得将 `2026-09-067` 等截断成合法日期；不读取 inbox 外祖先目录、文件时间戳或摄入日。嵌套来源的原始相对路径、文件名和文件夹名存入 `<原文件名>.source.json`，在暂存区生成后经 manifest 与原件一起原子落位 Raw，不能仅用 temp 事务作证据。页面 ID 使用同一日期结果；正文明确日期优先于目录日期。`conference-summary` 正文中的会议举办日期仍只作事件事实；缺少来源日期证据时由程序输出 `date: null` + `date_status: unknown`，即使模型草稿完全没有 `date` 键也必须补齐；保留 `created/updated` 为摄入时间，ID 使用 `undated-<slug>`。这一显式未知值通过 Schema/`ingest_check` 校验，但不得据此生成时态事实。通用文档语义协议仍仅含 `<<<WIKI>>>` 与 `<<<SLOTS>>>`，来源日期不交给 LLM；已完成事务不会自动迁移。
+**通用文档来源日期**：`ingest_document.py` 的 `date` 表示来源文档日期，Agent/API 共用确定性解析：依次读取原始文件名、主文明确标注为申报/申请/整理/编制/成文/签发/发布/更新的日期、`inbox/` 内由近到远的子文件夹名。文件名和文件夹名支持点、横线、下划线分隔的完整日期、紧凑 `YYYYMMDD` 和中文年月日，并校验日历合法性；正文日期同时校验数字边界，不得将 `2026-09-067` 等截断成合法日期；不读取 inbox 外祖先目录、文件时间戳或摄入日。嵌套来源的原始相对路径、文件名和文件夹名存入 `<原文件名>.source.json`，在暂存区生成后经 manifest 与原件一起原子落位 Raw，不能仅用 temp 事务作证据。页面 ID 使用同一日期结果；正文明确日期优先于目录日期。附件或附录标题之后的日期仅归属于附属材料。申报书和申请书的独立日期行回退限于前 40 行。事务的 `source_date_evidence` 记录判据，正文日期附物理行号及引文。`conference-summary` 正文中的会议举办日期仍只作事件事实；缺少来源日期证据时由程序输出 `date: null` + `date_status: unknown`，即使模型草稿完全没有 `date` 键也必须补齐；保留 `created/updated` 为摄入时间，ID 使用 `undated-<slug>`。这一显式未知值通过 Schema/`ingest_check` 校验，但不得据此生成时态事实。通用文档语义协议仍仅含 `<<<WIKI>>>` 与 `<<<SLOTS>>>`，来源日期不交给 LLM；已完成事务不会自动迁移。
 
 普通非会议文档在上述证据缺失时，只接受正文独立日期行作为兜底，不再匹配项目起讫、会议时间或叙述中任意出现的日期。独立中文年月行如“2025年3月  日”保留 `date: '2025-03'` 的月精度，不补造具体日。已完成页面的确认错误按更新模式局部修正，保留 Raw 和稳定页面 ID，使用 `graph_ingest.py ingest --metadata-only --validate-page` 同步既有图节点，校验并重建派生目录、追加更新日志；旧 ID 的日期前缀不作为版本证据，历史事务不改写。
 

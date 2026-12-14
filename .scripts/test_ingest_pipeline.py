@@ -1355,6 +1355,25 @@ def test_inbox_state_forward_graph_receipts_and_operation_view():
             assert len(receipt["transitions_sha256"]) == 64
             assert inbox_state.verify_receipt(stored, repo)["status"] == "PASS"
 
+            shared = repo / "admin/raw/activities"
+            shared.mkdir(parents=True)
+            doc = {**completed, "pipeline_script": "ingest_document.py", "raw_dir": "admin/raw/activities",
+                   "source_filename": "news.mhtml", "locator_source_filename": "news.md",
+                   "source_context_filename": "news.mhtml.source.json"}
+            for name in ("news.mhtml", "news.md", "news.mhtml.source.json"):
+                (shared / name).write_text(name)
+            doc["verification_receipt"] = inbox_state.build_verification_receipt(doc, repo)
+            legacy = {**doc, "verification_receipt": inbox_state.build_verification_receipt(
+                doc, repo, legacy_raw_directory=True)}
+            assert inbox_state.verify_receipt(legacy, repo)["status"] == "PASS"
+            (shared / "another.md").write_text("other document")
+            assert inbox_state.verify_receipt(doc, repo)["status"] == "PASS"
+            assert inbox_state.verify_receipt(legacy, repo)["status"] == "FAILED"
+            (shared / "news.md").write_text("changed")
+            assert inbox_state.verify_receipt(doc, repo)["status"] == "FAILED"
+            (shared / "news.md").unlink()
+            assert inbox_state.verify_receipt(doc, repo)["status"] != "PASS"
+
             artifact.write_text("tampered artifact\n", encoding="utf-8")
             mismatch = inbox_state.verify_receipt(stored, repo)
             assert mismatch["status"] == "FAILED"

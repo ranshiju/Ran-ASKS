@@ -1473,6 +1473,8 @@ def main():
     test_document_validator_rejects_partial_endpoint_wrappers()
     test_sqlite_snapshot_restores_exact_graph_state()
     test_rollback_removes_manifest_companion_restores_graph_and_marks_receipt()
+    test_application_date_from_cover_before_appendix()
+    test_mhtml_preprocess_mime_root_and_source_binding()
     test_preprocess_binary_creates_raw_companion()
     test_preprocess_native_text_uses_original()
     test_validate_native_text_uses_inbox_source_before_commit()
@@ -1503,6 +1505,57 @@ def _locator_test_state(name: str, source_suffix: str) -> tuple[dict, Path]:
         "extract_dir": f"temp/inbox-extract/test-locator-{name}",
     }
     return state, root
+
+
+def test_application_date_from_cover_before_appendix():
+    cover = "\n" * 12 + "申报时间：2026年4月1日"
+    tail = "\n## 七、附件\n发布日期：2025-12-30"
+    evidence = module.document_date_evidence("申报书.pdf", cover + tail)
+    assert evidence == {"date": "2026-04-01", "line": 13, "basis": "labeled", "quote": cover.strip()}
+    assert module.document_date_evidence("申报书.pdf", "# 申报书" + tail) == {}
+    assert module.extract_admin_date("附件.pdf", "\n附件1：申报书\n" + cover) == "2026-04-01"
+
+
+def test_mhtml_preprocess_mime_root_and_source_binding():
+    import shutil
+    from email import policy
+    from email.message import EmailMessage
+
+    def make_archive(body, charset="gb18030"):
+        msg = EmailMessage()
+        msg.make_related()
+        msg.set_param("start", "<main>")
+        for cid, content, encoding in [("frame", "<article>广告</article>", "utf-8"), ("main", body, charset)]:
+            part = EmailMessage()
+            part.set_content(content.encode("gb18030" if cid == "main" else "utf-8"),
+                             maintype="text", subtype="html", cte="base64")
+            part.set_param("charset", encoding)
+            part["Content-ID"] = "<" + cid + ">"
+            msg.attach(part)
+        return msg.as_bytes(policy=policy.SMTP)
+
+    state, root = _locator_test_state("archive", ".mht")
+    source = module.REPO / state["source"]
+    extract_dir = module.REPO / state["extract_dir"]
+    try:
+        original = make_archive("<title>新闻</title><nav>导航</nav><time datetime='1900-01-01'></time>"
+                                "<article><time datetime='2026-09-08'></time><p>首段。</p>"
+                                "<script>run()</script><p>尾段。</p></article>")
+        source.write_bytes(original)
+        ok, detail = module.step_preprocess(state)
+        assert ok, detail
+        assert source.read_bytes() == original
+        assert (extract_dir / "archive.md").read_text() == "# 新闻\n\n发布日期：2026-09-08\n\n首段。\n\n尾段。\n"
+        assert state["source_date_evidence"]["line"] == 3
+        assert state["companion"]["source_sha256"] == module.sha256_file(source)
+        for body, charset in [("<html>目录</html>", "gb18030"), ("<article></article>", "gb18030"),
+                              ("<article>甲</article>", "bad-charset")]:
+            source.write_bytes(make_archive(body, charset))
+            ok, detail = module.step_preprocess(state)
+            assert not ok and "MHTML" in detail
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+        shutil.rmtree(extract_dir, ignore_errors=True)
 
 
 def test_preprocess_binary_creates_raw_companion():

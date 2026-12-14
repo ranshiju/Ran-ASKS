@@ -107,7 +107,12 @@ def source_path(repo, source):
 
 
 def validate_plan(plan):
-    fields(plan, 'schema purpose audience language duration_minutes key_message theme slides')
+    required = 'schema purpose audience language duration_minutes key_message theme slides'
+    if isinstance(plan, dict) and 'presentation_kind' in plan:
+        fields(plan, required + ' presentation_kind')
+        require(plan['presentation_kind'] in ('teaching', 'academic'), 'Unknown presentation_kind')
+    else:
+        fields(plan, required)
     require(plan['schema'] == SCHEMA, 'Unsupported plan schema')
     for key in ('purpose', 'audience', 'language', 'key_message'):
         text(plan[key])
@@ -617,11 +622,14 @@ class Store:
         rel = lambda p: p.relative_to(self.repo).as_posix()
         command = f'python3 .scripts/presentation_state.py {{}} --store {shlex.quote(rel(self.root))} --request {shlex.quote(rel(directory / "request.json"))}'
         from agent_task import make_task
-        inputs = [{'name': 'committed_plan', 'path': rel(self.root / 'revisions' / state['session']['revision_id'] / 'deck_plan.json')}]
+        revision = self.root / 'revisions' / state['session']['revision_id']
+        inputs = [{'name': 'committed_plan', 'path': rel(revision / 'deck_plan.json')}]
         if kind == 'design':
-            inputs.append({'name': 'approved_content', 'path': rel(self.root / 'revisions' / state['session']['revision_id'] / f'slides/{sid}/content.json')})
+            inputs.append({'name': 'approved_content', 'path': rel(revision / f'slides/{sid}/content.json')})
         protocol = {'name': SCHEMA, 'document': 'operations/PRESENTATION.md',
-                    'section': '阶段1A 命令与数据协议', 'operation': 'set-' + kind}
+                    'section': '阶段1A 命令与数据协议', 'operation': 'set-' + kind,
+                    'source_reuse_guidance': {'document': 'operations/PRESENTATION.md',
+                                              'section': '指定报告的内容复用与风格适配'}}
         issues = [{'message': 'Host Agent proposes content/design; do not fabricate user confirmation'}]
         if kind == 'design':
             protocol['design_guidance'] = {
@@ -629,9 +637,39 @@ class Store:
             if not value['layout_id']:
                 issues.append({'message': 'Layout not selected: choose an expressive design before filling layout_id. '
                                'This compiler accepts title/image_text/flow, not native template PPTX imports.'})
+        plan = state['plan']
+        order = state['session']['slide_order']
+        position = order.index(sid)
+        nearby = order[max(position - 1, 0):position + 2]
+        context = {
+            'audience': plan['audience'], 'key_message': plan['key_message'],
+            'current_slide': sid,
+            'nearby_slides': [{'slide_id': page, 'task': plan['slides'][page]['task']} for page in nearby],
+        }
+        if 'presentation_kind' in plan:
+            context['presentation_kind'] = plan['presentation_kind']
+            section = ('教学课件的叙事、知识密度与版式' if plan['presentation_kind'] == 'teaching'
+                       else '学术论文报告的叙事与风格')
+            protocol['purpose_guidance'] = {'document': 'operations/PRESENTATION.md', 'section': section}
+        if plan.get('presentation_kind') == 'teaching':
+            # Show the current sequence, including drafts. Keep notes and sources
+            # in revision-bound files for the host to inspect only when needed.
+            context['lesson'] = {
+                'purpose': plan['purpose'],
+                'duration_minutes': plan['duration_minutes'],
+                'planned_seconds': sum(s['time_budget_seconds'] for s in plan['slides'].values()),
+                'outline': [
+                    {'slide_id': page, 'title': state['slides'][page].get('content', {}).get('title'),
+                     'stage': stage(state, page), 'time_budget_seconds': plan['slides'][page]['time_budget_seconds']}
+                    for page in order
+                ],
+            }
+            for name, index in [('previous_content', position - 1), ('next_content', position + 1)]:
+                if 0 <= index < len(order) and 'content' in state['slides'][order[index]]:
+                    inputs.append({'name': name, 'path': rel(revision / f'slides/{order[index]}/content.json')})
         task = make_task(kind='presentation_' + kind, transaction_id=directory.name, inputs=inputs,
                          outputs=[{'name': 'candidate_request', 'path': rel(directory / 'request.json')}],
-                         protocol=protocol, issues=issues,
+                         protocol=protocol, issues=issues, context=context,
                          commands={'check': command.format('check'), 'commit': command.format('commit'),
                                    'resume': f'python3 .scripts/presentation_state.py status --store {shlex.quote(rel(self.root))}'})
         _write(directory / 'task.json', json_bytes(task))

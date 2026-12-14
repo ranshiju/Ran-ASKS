@@ -268,6 +268,9 @@ def extract_spreadsheet_text(source_path: Path) -> str:
 def extract_doc_text(source_path: Path, extract_dir: Path | None = None) -> str:
     """提取文档文本；图片只消费已经通过源绑定校验的 OCR 回执。"""
     suffix = source_path.suffix.lower()
+    if suffix in {".mht", ".mhtml"}:
+        import mhtml_document
+        return mhtml_document.extract(source_path)
     if suffix in {".xls", ".xlsx"}:
         return extract_spreadsheet_text(source_path)
     if suffix in image_ocr.IMAGE_SUFFIXES:
@@ -470,20 +473,20 @@ def _extract_source_directory_date(source: Path) -> str:
     return ""
 
 
-def _extract_labeled_source_date(doc_text: str) -> str:
-    labels = r"(?:整理|编制|成文|签发|发布|更新)(?:日期|时间)?"
+def _extract_labeled_source_date(lines: list[str]) -> dict:
+    labels = r"(?:申报|申请|整理|编制|成文|签发|发布|更新)(?:日期|时间)?"
     marked_labels = rf"\*{{0,2}}{labels}\*{{0,2}}"
     date_expressions = (
         r"(?<!\d)((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日(?!\d)",
         r"(?<!\d)((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)",
     )
-    for line in doc_text.splitlines():
+    for number, line in enumerate(lines, 1):
         for date_expr in date_expressions:
             labeled = re.search(rf"{marked_labels}\s*[：:]\s*{date_expr}", line)
             if labeled:
                 date_str = _format_date_match(labeled)
                 if date_str:
-                    return date_str
+                    return {"date": date_str, "line": number, "quote": line.strip(), "basis": "labeled"}
             standalone = re.match(
                 rf"^\s*(?:[-*>#]+\s*)?{date_expr}\s*{labels}(?:完成)?[。.]?\s*$",
                 line,
@@ -491,47 +494,62 @@ def _extract_labeled_source_date(doc_text: str) -> str:
             if standalone:
                 date_str = _format_date_match(standalone)
                 if date_str:
-                    return date_str
-    return ""
+                    return {"date": date_str, "line": number, "quote": line.strip(), "basis": "labeled"}
+    return {}
 
 
-def extract_admin_date(filename: str, doc_text: str = "",
-                       document_type: str | None = None) -> str:
+def document_date_evidence(filename: str, doc_text: str = "",
+                           document_type: str | None = None) -> dict:
     """从原始文件名、明确日期标签和 inbox 子文件夹提取来源日期。"""
     source = Path(filename)
     date_str = _extract_name_date(source.stem)
     if date_str:
-        return date_str
+        return {"date": date_str, "basis": "filename"}
     # A slide deck may quote papers and advertise unrelated dated events.
     # Their dates (including labelled publication dates) do not date the file.
     if source.suffix.lower() == ".pptx":
-        return _extract_source_directory_date(source)
-    labeled = _extract_labeled_source_date(doc_text)
+        return {"date": _extract_source_directory_date(source), "basis": "directory"}
+    lines = []
+    seen_content = False
+    for line in doc_text.splitlines():
+        if seen_content and re.match(r"^\s*(?:#{1,6}\s*)?(?:[一二三四五六七八九十0-9]+[、.．]\s*)?(?:附件|附录)(?:清单|材料|目录|[一二三四五六七八九十0-9]+)?(?:\s*$|\s*[：:、])", line):
+            break
+        lines.append(line)
+        if line.strip():
+            seen_content = True
+    labeled = _extract_labeled_source_date(lines)
     if labeled:
         return labeled
     directory_date = _extract_source_directory_date(source)
     if directory_date:
-        return directory_date
+        return {"date": directory_date, "basis": "directory"}
     if doc_text and document_type != "conference-summary":
         date_patterns = (
             r"((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日",
             r"((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})",
         )
-        for line in doc_text.splitlines():
+        # Standalone dates far into an application often date supporting records.
+        cover = lines[:40] if "申报书" in source.stem or "申请书" in source.stem else lines
+        for number, line in enumerate(cover, 1):
             for pattern in date_patterns:
                 match = re.fullmatch(rf"\s*{pattern}\s*[。.]?\s*", line)
                 if match:
                     date_str = _format_date_match(match)
                     if date_str:
-                        return date_str
+                        return {"date": date_str, "line": number, "quote": line.strip(), "basis": "standalone"}
             month_match = re.fullmatch(
                 r"\s*((?:19|20)\d{2})\s*年\s*(\d{1,2})\s*月(?:\s*日)?\s*", line)
             if month_match:
                 try:
-                    return datetime(*(int(part) for part in month_match.groups()), 1).strftime("%Y-%m")
+                    date_str = datetime(*(int(part) for part in month_match.groups()), 1).strftime("%Y-%m")
+                    return {"date": date_str, "line": number, "quote": line.strip(), "basis": "month"}
                 except ValueError:
                     continue
-    return ""
+    return {}
+
+
+def extract_admin_date(filename: str, doc_text: str = "", document_type: str | None = None) -> str:
+    return document_date_evidence(filename, doc_text, document_type).get("date", "")
 
 
 def generate_admin_id(filename: str, title: str, source_date: str = "") -> str:
@@ -1096,6 +1114,12 @@ def _companion_record(state: dict, source_path: Path, companion_path: Path,
         if presentation.get("schema") == "pptx-source-v3":
             limitations.append("image-navigation-is-selective-and-not-full-transcription")
         review_status = presentation.get("review_status")
+    elif suffix in {".mht", ".mhtml"}:
+        generator = {"name": "mhtml_document.extract", "version": "1"}
+        locator_scheme = "line"
+        method = "offline-mime-article-extraction"
+        limitations = ["embedded-media-and-layout-require-original"]
+        review_status = None
     elif suffix in {".xls", ".xlsx"}:
         generator = {"name": "ingest_document.extract_spreadsheet_text", "version": "1"}
         locator_scheme = "table-row"
@@ -1136,7 +1160,10 @@ def step_preprocess(state: dict) -> tuple[bool, str]:
             return False, message
         doc_text = (extract_dir / "doc.md").read_text(encoding="utf-8")
     else:
-        doc_text = extract_doc_text(source_path, extract_dir)
+        try:
+            doc_text = extract_doc_text(source_path, extract_dir)
+        except (ImportError, ValueError) as exc:
+            return False, f"文档提取失败：{exc}"
     if not doc_text.strip():
         return False, "文档提取失败（空文本）"
     (extract_dir / "doc.md").write_text(doc_text, encoding="utf-8")
@@ -1157,9 +1184,10 @@ def step_preprocess(state: dict) -> tuple[bool, str]:
             companion_path.write_text(doc_text, encoding="utf-8")
         state["raw_locator_kind"] = "companion"
         state["locator_source_filename"] = companion_name
-    state["date_str"] = extract_admin_date(
+    state["source_date_evidence"] = document_date_evidence(
         state["source"], doc_text, state.get("document_type"),
     )
+    state["date_str"] = state["source_date_evidence"].get("date", "")
     receipt = (image_ocr.load_receipt(extract_dir / "image-ocr.json", source_path)
                if source_path.suffix.lower() in image_ocr.IMAGE_SUFFIXES else None)
     companion_record = None
@@ -2600,7 +2628,7 @@ def main() -> None:
         file_path = (REPO / args.file).resolve()
         if not file_path.is_file():
             raise SystemExit(f"ERROR: 文件不存在: {args.file}")
-        txn_id = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + slugify(file_path.stem)[:20]
+        txn_id = datetime.now().strftime("%Y%m%d-%H%M%S-%f") + "-" + slugify(file_path.stem)[:20]
         state = {
             "transaction_id": txn_id,
             "status": "dedup_check",

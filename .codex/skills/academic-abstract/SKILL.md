@@ -22,7 +22,7 @@ python3 .scripts/route.py --capability write --capability-profile academic-abstr
 
 ## 材料与完成条件
 
-按摘要规范整合 `manuscript-question`、`manuscript-evaluation` 与 `manuscript-motivation` 的有效结果，围绕核心贡献回答科学问题。优先复用最新认可的定位，缺失或变化时按需补齐；首次形成定位时展示问题、贡献评估与推荐主线，按规范处理确认。仅语言或格式校正不重做评估。
+按摘要规范整合 `manuscript-question`、`manuscript-evaluation` 与 `manuscript-motivation` 的有效结果，围绕核心贡献回答科学问题。按规范先向作者简述贡献，再指出所评摘要是否突出了它及判断依据。优先复用最新认可的定位，缺失或变化时按需补齐；首次形成定位时展示问题、贡献评估与推荐主线，按规范处理确认。仅语言或格式校正不重做评估。
 
 从原稿、主要结果和必要补充材料确定主张与证据，而不是仅重写旧摘要。形成科学主线与整段质量复核按摘要规范执行，交付前完整通读并与正文及上一版对照。缺少数据时不编造，也不将一次基线比较扩大成全面领先。仅讨论时给出可执行的结论；要求落地时交付新摘要、修改说明及适用的源文件、diff 和构建结果。
 

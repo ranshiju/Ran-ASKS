@@ -49,19 +49,6 @@ ACADEMIC_CONFERENCE_RECORD_MARKERS = (
     "conference notes",
 )
 
-ACADEMIC_PDF_PATTERNS = (
-    ("abstract", r"\bAbstract\b|摘要"),
-    ("references", r"\bReferences\b|参考文献"),
-    ("arxiv", r"arxiv[:\s]?\d{4}\.\d{4,5}|\b\d{4}\.\d{4,5}\b"),
-    ("doi", r"\bDOI\b|doi\.org"),
-    ("keywords", r"\bKeywords\b|关键词"),
-    ("introduction", r"\bIntroduction\b|引言|\d+\.\s+Introduction"),
-    ("affiliation", r"[Uu]niversity|[Ii]nstitute|[Dd]epartment|[Ll]aboratory"),
-    ("citation", r"\[\d+\]|\([A-Z]\w+\s+et\s+al\."),
-    ("latex", r"\$.*?\$"),
-    ("journal", r"PACS|Phys\.\s*Rev|Rev\.\s*Mod\.\s*Phys"),
-)
-
 MEETING_TXT_PATTERNS = (
     ("meeting", r"会议"), ("attendee", r"参会"), ("minutes", r"纪要"),
     ("assistant", r"元宝会议助手|腾讯会议|飞书"),
@@ -93,50 +80,6 @@ def call_json(*args, **kwargs):
     """API-only adapter kept patchable for classification tests."""
     from llm_structured import call_json as api_call_json
     return api_call_json(*args, **kwargs)
-
-
-def read_pdf_text(path: Path, max_pages: int = 2) -> str:
-    """用 pymupdf 读 PDF 纯文本（不调 LLM）。
-
-    短篇 PDF（≤6 页）自动读全部页，避免末页参考文献漏读导致误分类。
-    """
-    try:
-        import fitz
-        doc = fitz.open(str(path))
-        total = len(doc)
-        pages = total if total <= 6 else min(max_pages, total)
-        text = ""
-        for i in range(pages):
-            text += doc[i].get_text()
-        doc.close()
-        return text
-    except Exception:
-        return ""
-
-
-def _text_quality(text: str) -> float:
-    """检测文本提取质量：可打印字母/数字/空格占比。乱码文本该值极低。"""
-    if not text:
-        return 0.0
-    good = sum(1 for c in text if c.isprintable() and (c.isalnum() or c.isspace()))
-    return good / len(text)
-
-
-def _is_academic_by_metadata(path: Path) -> bool:
-    """文本提取失败或乱码时，回退查 PDF 元数据判断是否学术论文。
-
-    dvips/TeX/LaTeX 等生成器是强学术信号（几乎只用于论文/书籍排版）。
-    """
-    try:
-        import fitz
-        doc = fitz.open(str(path))
-        creator = (doc.metadata.get("creator") or "").lower()
-        producer = (doc.metadata.get("producer") or "").lower()
-        doc.close()
-        markers = ("dvips", "tex", "latex", "pdftex", "xetex", "luatex", "miktex")
-        return any(marker in creator or marker in producer for marker in markers)
-    except Exception:
-        return False
 
 
 def _matched_markers(text: str, patterns: tuple[tuple[str, str], ...]) -> list[str]:
@@ -188,37 +131,7 @@ def classify_file_details(path: Path) -> dict:
     """返回程序类型、得分、命中标记及是否需要 API 裁决。"""
     suffix = path.suffix.lower()
     if suffix == ".pdf":
-        from long_document_plan import pdf_profile
-        if pdf_profile(path).get("book_structure"):
-            return {"file_type": "document", "score": None, "threshold": None,
-                    "markers": ["pdf_chapter_structure"], "confidence": "high",
-                    "needs_api_review": False, "review_text": "", "source_kind": "ordinary"}
-        text = read_pdf_text(path, max_pages=2)
-        quality = _text_quality(text)
-        if not text or len(text) < 200 or quality < 0.5:
-            metadata_hit = _is_academic_by_metadata(path)
-            return {
-                "file_type": "paper" if metadata_hit else "document",
-                "score": 3 if metadata_hit else 0,
-                "threshold": 3,
-                "markers": ["academic_pdf_metadata"] if metadata_hit else [],
-                "confidence": "high" if metadata_hit else "unreviewable",
-                "needs_api_review": False,
-                "review_text": "",
-                "source_kind": "ordinary",
-            }
-        markers = _matched_markers(text, ACADEMIC_PDF_PATTERNS)
-        score = len(markers)
-        return {
-            "file_type": "paper" if score >= 3 else "document",
-            "score": score,
-            "threshold": 3,
-            "markers": markers,
-            "confidence": "low" if score in {1, 2, 3} else "high",
-            "needs_api_review": score in {1, 2, 3},
-            "review_text": text[:8000],
-            "source_kind": "ordinary",
-        }
+        return inbox_plan.classify_pdf(path)
     if suffix == ".txt":
         try:
             text = path.read_text(encoding="utf-8")[:8000]
@@ -386,6 +299,10 @@ def _classification_task(pending: list[dict], args, issues: list | None = None) 
         rerun.append("--allow-remote-ppt")
     if getattr(args, "allow_remote_ocr", False):
         rerun.append("--allow-remote-ocr")
+    for override in getattr(args, "as_document", []):
+        rerun.append("--as-document")
+        if override:
+            rerun.append(override)
     rerun.extend(["--classification-file", str(output_path.relative_to(REPO))])
     return agent_task.make_task(
         kind="inbox_classification",
@@ -472,7 +389,7 @@ def classify_academic_document(path: Path) -> str | None:
         from long_document_plan import pdf_profile
         if pdf_profile(path).get("book_structure"):
             return "academic-reference"
-        text += "\n" + read_pdf_text(path, max_pages=3)
+        text += "\n" + inbox_plan.read_pdf_text(path, max_pages=3)
     elif suffix in {".txt", ".md"}:
         try:
             text += "\n" + path.read_text(encoding="utf-8")[:20000]
@@ -578,19 +495,9 @@ def _resume_tool_args(state: dict, *, ocr_result: str | None = None,
 
 def scan_inbox() -> list[Path]:
     """扫描 inbox/，仅在 facts-pending.md 含事实条目时纳入处理。"""
-    if not INBOX.is_dir():
-        return []
-    files = []
-    sidecars = bibliography_sidecar.associated_paths(INBOX)
-    for p in sorted(INBOX.iterdir()):
-        if not p.is_file() or inbox_plan.is_ignored_entry(p) or p in sidecars:
-            continue
-        if p.name == "facts-pending.md" and inbox_plan.fact_entries(p) == 0:
-            continue
-        if inbox_source_policy.is_retained(REPO, p):
-            continue
-        files.append(p)
-    return files
+    sources, _ = inbox_plan.discover_sources(INBOX, REPO)
+    return [p for p in sources
+            if p != INBOX / "facts-pending.md" or inbox_plan.fact_entries(p)]
 
 
 def download_pdfs(urls: list[str], verbose: bool = True) -> list[Path]:
@@ -787,7 +694,8 @@ def _map_paper_batch_results(parsed: dict) -> list[dict]:
         if not isinstance(item, dict):
             continue
         source = str(item.get("source", ""))
-        fname = source.rsplit("/", 1)[-1]
+        source = Path(source).as_posix()
+        fname = source.removeprefix("inbox/") if source.startswith("inbox/") else Path(source).name
         status = item.get("status", "")
         entry = {"file": fname, "type": "paper", "ok": False, "status": status or "unknown"}
         for key in ("source", "transaction_id", "paper_id", "raw_dir", "wiki_path",
@@ -1345,6 +1253,10 @@ def _auto_resolve_abbreviations(session_id: str) -> dict:
         item for item in resolver_report.get("candidates", [])
         if str(item.get("token") or "").strip() in current_tokens
     ]
+    from resolve_abbreviations import ambiguity_marker
+    remaining_token_count = len(candidates)
+    reused_tokens = {item["token"] for item in candidates if ambiguity_marker(REPO, item).is_file()}
+    candidates = [item for item in candidates if item["token"] not in reused_tokens]
     review_file = ""
     decision_file = ""
     next_command = ""
@@ -1398,11 +1310,14 @@ def _auto_resolve_abbreviations(session_id: str) -> dict:
         ),
         "prop_resolved": int(resolver_report.get("resolved_count", 0)),
         "remaining": int(base_after.get("remaining", 0)),
-        "remaining_tokens": len(candidates),
+        "remaining_tokens": remaining_token_count,
+        "reused_ambiguous": len(reused_tokens),
         "remaining_occurrences": int(base_after.get("remaining", 0)),
         "warning_count": int(resolver_report.get("warning_count", len(candidates))),
     }
     if review_file:
+        if reused_tokens:
+            summary["reused_ambiguous_tokens"] = sorted(reused_tokens)
         summary.update({
             "review_file": review_file,
             "decision_file": decision_file,
@@ -1579,7 +1494,7 @@ def compact_maintenance(envelope: dict) -> dict:
     components = {}
     allowed = {
         "status", "alias_resolved", "prop_resolved", "remaining", "remaining_tokens",
-        "remaining_occurrences", "warning_count",
+        "remaining_occurrences", "warning_count", "reused_ambiguous",
         "review_file", "candidate_count", "built_count", "eligible_count", "split_count",
         "redistribution_count", "route_review_count", "candidates_file", "split_candidates_file",
         "redistribution_candidates_file", "next_action", "reason", "retryable",
@@ -2093,7 +2008,7 @@ def run_source_profile(args):
         raise ValueError("source-first currently supports academic only")
     unsupported = (args.stdin, args.import_name, args.download, args.classification_file,
                    args.ocr_result, args.allow_remote_ocr, args.allow_remote_ppt,
-                   args.document_type, args.reconcile_maintenance_report)
+                   args.document_type, getattr(args, "as_document", False), args.reconcile_maintenance_report)
     if any(unsupported) or sum(bool(x) for x in (args.file, args.import_file, args.resume)) != 1:
         raise ValueError("source-first requires exactly one --file/--import-file/--resume; legacy semantic options are unsupported")
     if args.resume and args.keep_source:
@@ -2181,6 +2096,8 @@ def main():
     ap.add_argument("--subproject", default="academic",
                     choices=["academic", "admin", "teaching", "business"],
                     help="meeting/document 的存储域（默认 academic）")
+    ap.add_argument("--as-document", action="append", nargs="?", const="", default=[],
+                    metavar="inbox/PDF", help="单文件按非学术域文档接收。批次中可重复指定要覆盖的 PDF 路径")
     ap.add_argument("--document-type",
                     choices=["editorial", "academic-reference", "conference-summary"],
                     help="单个 academic 非论文文档的显式子类型；须与 --file 同用")
@@ -2211,7 +2128,7 @@ def main():
         if not args.run:
             ap.error("--resume 必须与 --run 同用")
         if (args.file or args.import_file or args.import_name or args.download or args.stdin or args.keep_source
-                or args.classification_file or args.document_type
+                or args.classification_file or args.document_type or args.as_document
                 or args.reconcile_maintenance_report):
             ap.error("--resume 不得与新摄入、分类或维护参数组合")
         print(f"ingest backend={backend}", file=sys.stderr, flush=True)
@@ -2261,7 +2178,7 @@ def main():
             ocr_options["allow_remote_ocr"] = True
     if args.reconcile_maintenance_report:
         if (args.run or args.file or args.import_file or args.download or args.stdin or args.keep_source
-                or args.classification_file or args.document_type):
+                or args.classification_file or args.document_type or args.as_document):
             ap.error("--reconcile-maintenance-report 不得与摄入操作组合")
         try:
             result = reconcile_maintenance_report(REPO / args.reconcile_maintenance_report)
@@ -2270,6 +2187,16 @@ def main():
             raise SystemExit(1)
         print(json.dumps(_output_view(result, args.output_view), ensure_ascii=False))
         return
+    single_document = args.as_document == [""]
+    batch_documents = set(args.as_document) if not single_document else set()
+    if batch_documents and ("" in batch_documents or args.file or args.import_file or args.stdin or args.download
+                            or args.subproject == "academic"):
+        ap.error("带路径的 --as-document 仅用于非学术域的整批扫描")
+    if single_document:
+        selected_pdf = args.file or args.import_file or ""
+        if (args.subproject == "academic" or not selected_pdf or Path(selected_pdf).suffix.lower() != ".pdf"
+                or args.download or args.stdin or (args.import_name and Path(args.import_name).suffix.lower() != ".pdf")):
+            ap.error("--as-document 仅用于 --file/--import-file 指定的单个非学术域 PDF")
     if args.document_type and (args.subproject != "academic" or not (args.file or args.import_file or args.stdin)):
         ap.error("--document-type 仅用于单文件 academic 文档")
     if args.run:
@@ -2320,6 +2247,11 @@ def main():
     else:
         files = scan_inbox()
 
+    if batch_documents:
+        available = {f.relative_to(REPO).as_posix() for f in files if f.suffix.lower() == ".pdf"}
+        missing = batch_documents - available
+        if missing:
+            ap.error("--as-document 路径须是本批发现的 PDF：" + ", ".join(sorted(missing)))
     if not files:
         if args.run:
             print(json.dumps(inbox_state.batch_output_payload(
@@ -2355,15 +2287,15 @@ def main():
     except Exception as exc:
         fingerprint_index_error = str(exc)
     for f in files:
-        rel = str(f.relative_to(REPO))
-        if f.name == "facts-pending.md":
-            decision = inbox_plan.classify(f)
+        rel = f.relative_to(REPO).as_posix()
+        if f == INBOX / "facts-pending.md":
+            decision = inbox_plan.classify(f, inbox=INBOX)
             classification_details[rel] = {
                 "file_type": "user-assertions",
                 **decision,
             }
             if not args.run:
-                print(f"{f.name:<40} {'user-assertions':<24} {'agent handoff':<20}")
+                print(f"{rel.removeprefix('inbox/'):<40} {'user-assertions':<24} {'agent handoff':<20}")
             classified.append((f, "user-assertions", rel))
             continue
         if not fingerprint_index_error:
@@ -2374,15 +2306,21 @@ def main():
                 match = None
             if match:
                 fingerprint_matches[rel] = match
+        if (f.suffix.lower() not in (inbox_plan.DOCUMENT_SUFFIXES | inbox_plan.MEETING_SUFFIXES |
+                                     inbox_plan.PAPER_SUFFIXES) and rel not in fingerprint_matches):
+            classified.append((f, "unsupported", rel))
+            if not args.run:
+                print(f"{rel.removeprefix('inbox/'):<40} {'unsupported':<24} 保留原件，当前格式缺少摄入器")
+            continue
         decision = classify_file_details(f)
         ftype = decision["file_type"]
-        if args.document_type:
+        if args.document_type or single_document or rel in batch_documents:
             decision = {
                 **decision,
                 "program_file_type": ftype,
                 "file_type": "document",
                 "needs_api_review": False,
-                "explicit_document_type": args.document_type,
+                **({"explicit_document_type": args.document_type} if args.document_type else {"as_document": True}),
             }
             ftype = "document"
         classification_details[rel] = {
@@ -2435,7 +2373,7 @@ def main():
                 display_type = f"{display_type}?({decision['score']}/{decision['threshold']})"
             if rel in fingerprint_matches:
                 display_type = "duplicate:sha256"
-            print(f"{f.name:<40} {display_type:<24} {script:<20}")
+            print(f"{rel.removeprefix('inbox/'):<40} {display_type:<24} {script:<20}")
         classified.append((f, ftype, rel))
 
     unused_classifications = sorted(set(supplied_classifications) - used_classifications)
@@ -2492,6 +2430,7 @@ def main():
     results = []
     tool_outputs = []
     for f, ftype, rel in classified:
+        file_name = rel.removeprefix("inbox/")
         match = fingerprint_matches.get(rel)
         if not match:
             continue
@@ -2510,7 +2449,7 @@ def main():
                     cleanup = cleanup_exact_duplicate(f, match)
             retained = cleanup["status"] == "retained_bibliography"
             entry = {
-                "file": f.name,
+                "file": file_name,
                 "type": ftype,
                 "ok": not retained,
                 "status": "bibliographic_review_required" if retained else "duplicate_found",
@@ -2540,7 +2479,7 @@ def main():
                         entry["next_actions"] = {"resume": supplement["apply_command"]}
         except (OSError, RuntimeError, ValueError) as exc:
             entry = {
-                "file": f.name,
+                "file": file_name,
                 "type": ftype,
                 "ok": False,
                 "status": "failed",
@@ -2555,6 +2494,7 @@ def main():
     resume_matches = {}
     resumable_classified = []
     for f, ftype, rel in classified:
+        file_name = rel.removeprefix("inbox/")
         pipeline = _pipeline_script(ftype)
         if not pipeline or ftype == "user-assertions":
             resumable_classified.append((f, ftype, rel))
@@ -2565,7 +2505,7 @@ def main():
             )
         except ValueError as exc:
             entry = {
-                "file": f.name, "type": ftype, "ok": False,
+                "file": file_name, "type": ftype, "ok": False,
                 "status": "validation_error", "reason": str(exc),
                 "next_action": "resolve_ambiguous_same_source_transactions",
             }
@@ -2584,7 +2524,7 @@ def main():
                    all(ftype == "paper" for _, ftype, _ in classified))
     if paper_batch:
         assert loop is not None
-        content = loop.execute("ingest_paper_inbox", {})
+        content = loop.execute("ingest_paper_inbox", {"files": [rel for _, _, rel in classified]})
         tool_outputs.append({"tool": "ingest_paper_inbox", "output": content})
         parsed = loop.last_structured or _extract_last_json(content)
         batch_results = _map_paper_batch_results(parsed)
@@ -2597,13 +2537,19 @@ def main():
                             "status": "failed", "reason": reason})
     else:
         for f, ftype, rel in classified:
+            file_name = rel.removeprefix("inbox/")
+            if ftype == "unsupported":
+                results.append({"file": file_name, "type": ftype, "ok": False, "skipped": True,
+                                "status": "validation_error", "reason": "当前格式缺少摄入器，已保留原件",
+                                "next_action": "provide_supported_source_format"})
+                continue
             if ftype == "user-assertions":
                 count = inbox_plan.fact_entries(f)
                 if count:
                     entry = user_assertions_handoff(f)
                 else:
                     entry = {
-                        "file": f.name,
+                        "file": file_name,
                         "type": ftype,
                         "ok": True,
                         "skipped": True,
@@ -2622,7 +2568,7 @@ def main():
             if rel in classification_blocks:
                 review = classification_reviews.get(rel, {})
                 entry = {
-                    "file": f.name,
+                    "file": file_name,
                     "type": ftype,
                     "ok": False,
                     "skipped": True,
@@ -2648,7 +2594,7 @@ def main():
                     "--document-type <editorial|academic-reference|conference-summary>"
                 )
                 entry = {
-                    "file": f.name,
+                    "file": file_name,
                     "type": ftype,
                     "ok": False,
                     "skipped": True,
@@ -2689,7 +2635,7 @@ def main():
                     )
                 content = loop.execute(tool_name, tool_args)
                 parsed = loop.last_structured or _extract_last_json(content)
-                tool_outputs.append({"file": f.name, "tool": tool_name, "output": content})
+                tool_outputs.append({"file": file_name, "tool": tool_name, "output": content})
             else:
                 if resume_state:
                     command = [
@@ -2715,12 +2661,12 @@ def main():
                 content = completed.stdout
                 parsed = _extract_last_json(content)
                 tool_outputs.append({
-                    "file": f.name,
+                    "file": file_name,
                     "command": [str(part) for part in command],
                     "returncode": completed.returncode,
                     "stderr": completed.stderr[-2000:],
                 })
-            result_entry = _result_entry(f.name, ftype, parsed, content)
+            result_entry = _result_entry(file_name, ftype, parsed, content)
             if resume_state:
                 result_entry["resumed_transaction"] = resume_state["transaction_id"]
             print(f"ingest file={rel} status={result_entry.get('status', 'unknown')}" +

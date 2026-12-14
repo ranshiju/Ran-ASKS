@@ -1,183 +1,188 @@
 {
-  "manifest_sha256": "d16cad2396b5ba1c3f8dec8ddcef04431460a3e481aa932d32818e70c1a0da9e",
-  "payload_sha256": "b5d7cd099bef74975c55bdf736b1b2c1b535f4eaf781fa14597c027fa5729cad",
+  "manifest_sha256": "9d244f1983154d19558bfd3aab6c25a4b4cf8e0f6cd57366ef6829a87b505d2c",
+  "payload_sha256": "bfed2d3a54890699e88e60e4a562537f7bcd530434f41c33f44594f1d7f64af3",
   "pdf_render_health": {
     "docs/introduction/ASKS-Chinese-Introduction-2026-09-03.pdf": {
-      "page_count": 33,
+      "page_count": 34,
       "pages": [
         {
-          "ink_pixels": 20971,
+          "ink_pixels": 20990,
           "page": 1,
           "text_chars": 593
         },
         {
-          "ink_pixels": 22814,
+          "ink_pixels": 22835,
           "page": 2,
-          "text_chars": 933
+          "text_chars": 936
         },
         {
-          "ink_pixels": 22469,
+          "ink_pixels": 22473,
           "page": 3,
           "text_chars": 886
         },
         {
-          "ink_pixels": 22304,
+          "ink_pixels": 22267,
           "page": 4,
           "text_chars": 835
         },
         {
-          "ink_pixels": 24835,
+          "ink_pixels": 23004,
           "page": 5,
-          "text_chars": 963
+          "text_chars": 929
         },
         {
-          "ink_pixels": 24135,
+          "ink_pixels": 26880,
           "page": 6,
-          "text_chars": 932
+          "text_chars": 1027
         },
         {
-          "ink_pixels": 21149,
+          "ink_pixels": 20205,
           "page": 7,
-          "text_chars": 860
+          "text_chars": 771
         },
         {
-          "ink_pixels": 22035,
+          "ink_pixels": 22421,
           "page": 8,
-          "text_chars": 858
+          "text_chars": 886
         },
         {
-          "ink_pixels": 24127,
+          "ink_pixels": 24722,
           "page": 9,
-          "text_chars": 956
+          "text_chars": 974
         },
         {
-          "ink_pixels": 23449,
+          "ink_pixels": 24339,
           "page": 10,
-          "text_chars": 757
+          "text_chars": 716
         },
         {
-          "ink_pixels": 28475,
+          "ink_pixels": 27159,
           "page": 11,
-          "text_chars": 778
+          "text_chars": 1043
         },
         {
-          "ink_pixels": 18956,
+          "ink_pixels": 28306,
           "page": 12,
-          "text_chars": 1368
+          "text_chars": 1068
         },
         {
-          "ink_pixels": 18211,
+          "ink_pixels": 20556,
           "page": 13,
-          "text_chars": 749
+          "text_chars": 1161
         },
         {
-          "ink_pixels": 22807,
+          "ink_pixels": 23245,
           "page": 14,
-          "text_chars": 953
+          "text_chars": 939
         },
         {
-          "ink_pixels": 23700,
+          "ink_pixels": 22155,
           "page": 15,
-          "text_chars": 1064
+          "text_chars": 990
         },
         {
-          "ink_pixels": 24504,
+          "ink_pixels": 23129,
           "page": 16,
-          "text_chars": 946
+          "text_chars": 964
         },
         {
-          "ink_pixels": 23695,
+          "ink_pixels": 23815,
           "page": 17,
-          "text_chars": 1058
+          "text_chars": 982
         },
         {
-          "ink_pixels": 20479,
+          "ink_pixels": 22182,
           "page": 18,
-          "text_chars": 849
+          "text_chars": 982
         },
         {
-          "ink_pixels": 24156,
+          "ink_pixels": 24330,
           "page": 19,
-          "text_chars": 1119
+          "text_chars": 1072
         },
         {
-          "ink_pixels": 23540,
+          "ink_pixels": 23011,
           "page": 20,
-          "text_chars": 1009
+          "text_chars": 988
         },
         {
-          "ink_pixels": 22670,
+          "ink_pixels": 24444,
           "page": 21,
-          "text_chars": 975
+          "text_chars": 1094
         },
         {
-          "ink_pixels": 24139,
+          "ink_pixels": 24122,
           "page": 22,
-          "text_chars": 1028
+          "text_chars": 1002
         },
         {
-          "ink_pixels": 22216,
+          "ink_pixels": 22220,
           "page": 23,
-          "text_chars": 879
+          "text_chars": 889
         },
         {
-          "ink_pixels": 22607,
+          "ink_pixels": 22504,
           "page": 24,
-          "text_chars": 963
+          "text_chars": 955
         },
         {
-          "ink_pixels": 23148,
+          "ink_pixels": 24230,
           "page": 25,
-          "text_chars": 907
+          "text_chars": 973
         },
         {
-          "ink_pixels": 21950,
+          "ink_pixels": 24497,
           "page": 26,
-          "text_chars": 895
+          "text_chars": 937
         },
         {
-          "ink_pixels": 26547,
+          "ink_pixels": 24646,
           "page": 27,
-          "text_chars": 1157
+          "text_chars": 1141
         },
         {
-          "ink_pixels": 27100,
+          "ink_pixels": 27149,
           "page": 28,
-          "text_chars": 1099
+          "text_chars": 1080
         },
         {
-          "ink_pixels": 25248,
+          "ink_pixels": 25110,
           "page": 29,
-          "text_chars": 1022
+          "text_chars": 1031
         },
         {
-          "ink_pixels": 23005,
+          "ink_pixels": 23737,
           "page": 30,
-          "text_chars": 952
+          "text_chars": 934
         },
         {
-          "ink_pixels": 25598,
+          "ink_pixels": 26327,
           "page": 31,
-          "text_chars": 1003
+          "text_chars": 1043
         },
         {
-          "ink_pixels": 24972,
+          "ink_pixels": 24806,
           "page": 32,
-          "text_chars": 1018
+          "text_chars": 1055
         },
         {
-          "ink_pixels": 23096,
+          "ink_pixels": 25419,
           "page": 33,
-          "text_chars": 1033
+          "text_chars": 1094
+        },
+        {
+          "ink_pixels": 2198,
+          "page": 34,
+          "text_chars": 148
         }
       ]
     }
   },
   "schema": "wikigraph-public-release-provenance-v1",
   "source": {
-    "commit": "7d15c47d2836fbf5489baa8e57fe256ab159ebb8",
+    "commit": "4426696b7351805a15664138e6a228621cd2e431",
     "mode": "committed",
-    "tree": "64f464b855f5f95ab0d3ce5f411002e91ad869b3"
+    "tree": "3084c6a77c42a57f0bd99615dd5209e451f34a34"
   },
-  "version": "0.31.0"
+  "version": "0.32.0"
 }

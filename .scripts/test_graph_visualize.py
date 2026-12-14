@@ -89,6 +89,61 @@ class GraphVisualizationTests(unittest.TestCase):
         with self.assertRaises(ValueError):gv.run(args)
         self.assertEqual(Path(result['artifact']).read_text(),html)
 
+    def test_atlas_projection_scope_and_provenance(self):
+        conn = gl.connect(self.db)
+        conn.execute("UPDATE edges SET confidence='可追溯' WHERE predicate IN ('supports','contrasts','uses','self')")
+        conn.execute("UPDATE edge_evidence SET superseded_by='replacement' WHERE edge_id=(SELECT id FROM edges WHERE predicate='self')")
+        conn.execute("INSERT INTO nodes(path) VALUES ('admin/wiki/excluded')")
+        for target, source in [(self.b,'academic/raw/second.md'), (self.c,'academic/raw/../private/file.md'),
+                               (self.d,'private/raw/secret.md'), ('admin/wiki/excluded','academic/raw/proof.md')]:
+            conn.execute("INSERT INTO edges(subject,predicate,object,source,confidence) VALUES (?,'supports',?,?,'可追溯')",
+                         (self.a,target,source))
+        conn.commit()
+        conn.close()
+        args = gv.parser().parse_args(['--atlas','academic','--html','--node',self.b])
+        result = gv.run(args)
+        data = json.loads(Path(result['manifest']).read_text())
+        self.assertEqual(data['schema'], 'graph-atlas-v1')
+        meta = data['selection']
+        self.assertEqual((meta['nodes'],meta['directed_triples'],meta['undirected_pairs']), (2,4,2))
+        self.assertEqual(meta['outside_domain_triples'],1)
+        self.assertEqual(meta['unresolved_locators'],1)
+        sources = data['sources']
+        supports = next(e for e in data['edges'] if e['predicate']=='supports')
+        self.assertEqual(len(supports['sources']),3)
+        self.assertEqual(len(next(e for e in data['edges'] if e['predicate']=='self')['sources']),1)
+        self.assertTrue(all(source['locator'].startswith('academic/raw/') for source in sources))
+        self.assertNotIn('secret.md',Path(result['artifact']).read_text())
+        args.html = False
+        png = gv.run(args)
+        self.assertTrue(Path(png['artifact']).read_bytes().startswith(b'\x89PNG'))
+        self.assertEqual(data['nodes'],json.loads(Path(png['manifest']).read_text())['nodes'])
+
+    def test_atlas_empty_focus_filters_and_physical_scope(self):
+        for flags in (['--atlas','academic'], ['--atlas','private'], ['--atlas','academic','--graph','private'],
+                      ['--atlas','academic','--query','Topic'], ['--atlas','academic','--max-nodes','5']):
+            with self.subTest(flags=flags), self.assertRaises(ValueError):
+                gv.run(gv.parser().parse_args(flags))
+        conn = gl.connect(self.db)
+        conn.execute("UPDATE edges SET confidence='可追溯',source='private/raw/secret.md' WHERE predicate='self'")
+        conn.commit()
+        conn.close()
+        args = gv.parser().parse_args(['--atlas','private','--graph','private','--html'])
+        with self.assertRaises(ValueError):
+            gv.run(args)  # self-loop endpoint belongs to a different domain
+
+        conn = gl.connect(self.db)
+        conn.execute("INSERT INTO nodes(path,title) VALUES ('private/wiki/p','Example')")
+        conn.execute("INSERT INTO edges(subject,predicate,object,source,confidence) VALUES ('private/wiki/p','self','private/wiki/p','private/raw/secret.md','可追溯')")
+        conn.commit()
+        conn.close()
+        result = gv.run(args)
+        self.assertTrue(Path(result['artifact']).is_relative_to(self.repo/'private/temp'))
+        self.assertEqual(result['selection']['nodes'],1)
+        args.node = 'missing'
+        with self.assertRaises(ValueError):
+            gv.run(args)
+
     def test_private_output_and_symlink_guard(self):
         for target,scope in [('temp/private.html','private'),('academic/raw/g.html','main')]:
             args=gv.parser().parse_args(['--html','--graph',scope,'--output',str(self.repo/target)])

@@ -44,6 +44,32 @@ content. Never write diagnosis material to `raw/`, `wiki/`, or any graph databas
   figure consistency, and plausible alternative explanations in proportion to
   their effect on the verdict.
 
+## Assess Scientific Significance
+
+Read the authors’ case for importance across the introduction, results, and
+discussion. Distinguish the question they undertake to answer, the reason they
+give for caring about it, and uses they explicitly leave to future work. Even
+granting the central result, what can a reader now explain, predict, infer, or do
+that the closest prior result or simplest limiting case left open? Identify the
+specific change and the page that supports it.
+
+For a physics claim, identify the phenomenon, mechanism, or limit of a physical
+description that the result reveals. A counterexample can establish an important
+boundary on its own. For a learning claim, identify the model, algorithm, or
+inference whose behavior is improved or newly understood. Judge performance
+claims against a relevant comparison and theoretical claims against the insight
+they establish. In interdisciplinary work, check whether the object actually
+analyzed controls the quantity of interest in the motivating field. An analogy
+can motivate a question. Crediting the proposed use requires a demonstrated
+connection or a consequence that follows under stated assumptions.
+
+When significance determines the recommendation, explain the strongest supported
+advance in plain language. Use one concrete example from the paper to show how
+far its implications reach and where a further inference would require evidence.
+Attribute any illustrative deduction of your own to the reviewer. Frame the
+journal judgment around that advance and its audience. Treat a stated future
+direction as such when discussing the authors’ claims.
+
 ## Core Literature Gate
 
 Check only papers that are indispensable to the diagnosis. A paper is indispensable
@@ -111,8 +137,10 @@ For every substantive comment state the location, the problem, why it matters, a
 what response or evidence would resolve it.
 
 Before drafting, ensure the core-literature gate is clear. Draft the author-facing
-report separately from confidential comments to the editor. Default to a new
-`Manuscript_Diagnosis_draft.md` in the target folder only when the user asked to write
+report separately from confidential comments to the editor. Deliver reports as
+copy-ready UTF-8 plain text by default. Use plain journal names and readable inline
+formulas without Markdown emphasis or TeX delimiters. Default to a new
+`Manuscript_Diagnosis_draft.txt` in the target folder only when the user asked to write
 the report; never overwrite an existing report. Keep internal WikiGraph paths and
 private notes out of the author-facing text.
 

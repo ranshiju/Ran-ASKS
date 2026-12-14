@@ -12,7 +12,13 @@ text coverage and rendering. Earlier releases retained the original Word layout
 and appended updates; those statements below describe their historical editions.
 The repository does not rely on GitHub's PDF previewer.
 
-## Current edition: v0.31.0 / 当前版本
+## Current edition: v0.32.0 / 当前版本
+
+The December 14 edition explains how to review nested inbox folders, trace a relationship back to a source, and plan a slide in the context of a whole lesson. The Gallery example includes a 14-slide Chinese presentation and a PDF. The graph example describes a local workflow. No user graph is included.
+
+2026 年 12 月 14 日版补充了收件箱子目录扫描、单域关系全图的来源核对，以及按整讲进度备课的方法。Gallery 提供 14 页中文教学课件与 PDF。关系全图由用户在本地生成，公开版本不含个人知识图。
+
+## Previous edition: v0.31.0 / 历史版本
 
 The November 25 edition explains local clones, fully downloaded synchronized workspaces and checkpoint handoff, including how each receives system updates.
 

@@ -27,6 +27,17 @@ include:
   - gallery/works/presentation-assets/terahertz-optoelectronics.pptx
   - gallery/works/presentation-assets/terahertz-optoelectronics.svg
   - gallery/works/presentation-assets/usage.md
+  - gallery/works/llm-evolution-and-applications/README.md
+  - gallery/works/llm-evolution-and-applications/cover.webp
+  - gallery/works/llm-evolution-and-applications/lecture.pdf
+  - gallery/works/llm-evolution-and-applications/lecture.pptx
+  - gallery/works/llm-evolution-and-applications/metadata.json
+  - gallery/works/llm-evolution-and-applications/preview-01.webp
+  - gallery/works/llm-evolution-and-applications/preview-04.webp
+  - gallery/works/llm-evolution-and-applications/preview-05.webp
+  - gallery/works/llm-evolution-and-applications/preview-08.webp
+  - gallery/works/llm-evolution-and-applications/preview-13.webp
+  - gallery/works/llm-evolution-and-applications/preview-14.webp
   - gallery/works/mixt-academic-talk/README.md
   - gallery/works/mixt-academic-talk/cover.webp
   - gallery/works/mixt-academic-talk/metadata.json

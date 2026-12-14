@@ -35,6 +35,19 @@ class LongDocumentTests(unittest.TestCase):
         patch.object(doc, 'REPO', self.repo).start()
         patch.object(doc.ic, 'load_raw_abbr_map', return_value={}).start()
 
+    def test_normalization_preserves_evidence_and_page_validation(self):
+        page = dict(publish=True, rationale='可检索', wiki='出处 <RAW#L1>', slots=['甲|引用|乙'])
+        self.assertEqual(ld.page_errors(ld.normalize_candidate(page, 'overview'), {1}, True), [])
+        for slots in (['甲||乙'], ['甲|引|乙|丙'], ['甲|引|乙\n丙|引|丁'], [{}]):
+            invalid = ld.normalize_candidate({**page, 'slots': slots}, 'chapter')
+            self.assertTrue(ld.page_errors(invalid, {1}, False))
+        note = dict(summary='证据 <RAW#L1>', evidence=[dict(line=1, quote='原文')], revision=1)
+        clean = ld.normalize_candidate(note, 'evidence')
+        self.assertEqual(ld.note_errors(clean, ['原文'], {1}), [])
+        self.assertTrue(ld.note_errors(clean, ['异文'], {1}))
+        self.assertTrue(ld.note_errors({**clean, 'evidence': []}, ['原文'], {1}))
+        self.assertTrue(ld.note_errors({**clean, 'summary': '甲' * ld.NOTE_LIMIT}, ['原文'], {1}))
+
     def result(self, packet, protocol, publish=True):
         if protocol['stage'] == 'evidence':
             if 'source' in packet:

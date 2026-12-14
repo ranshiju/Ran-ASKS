@@ -272,6 +272,9 @@ def test_agent_run_directly_dispatches_without_importing_dsh(fail_publication=Fa
             inbox.mkdir()
             source = inbox / "notice.md"
             source.write_text("Routine administrative notice.\n", encoding="utf-8")
+            nested = inbox / "archive" / source.name
+            nested.parent.mkdir()
+            nested.write_text("A separate notice.")
             module.REPO = root
             module.INBOX = inbox
             module.sf.ensure_index = lambda: None
@@ -318,13 +321,13 @@ def test_agent_run_directly_dispatches_without_importing_dsh(fail_publication=Fa
             assert payload["status"] == "completed"
             assert report["backend"] == "agent"
             assert report["dsh_log"] == ""
-            assert dispatched == [(
-                "document", "inbox/notice.md", "admin",
-                {"document_type": None, "source_kind": "ordinary"},
-            )]
-            assert report["tool_outputs"][0]["command"] == [
-                "deterministic-ingest", "inbox/notice.md",
-            ]
+            assert {call[1] for call in dispatched} == {"inbox/notice.md", "inbox/archive/notice.md"}
+            for file_type, _, domain, options in dispatched:
+                assert (file_type, domain, options) == (
+                    "document", "admin", {"document_type": None, "source_kind": "ordinary"})
+            assert {row["file"] for row in report["files"]} == {"notice.md", "archive/notice.md"}
+            for row in report["tool_outputs"]:
+                assert row["command"] == ["deterministic-ingest", "inbox/" + row["file"]]
     finally:
         (
             module.REPO, module.INBOX, module.sf.ensure_index, module.sf.lookup_exact,
@@ -777,6 +780,20 @@ def test_explicit_document_type_forces_complete_agent_dispatch():
             assert decision["file_type"] == "document"
             assert decision["document_type"] == "conference-summary"
             assert decision["document_type_source"] == "explicit"
+            sys.argv = ["ingest_inbox.py", "--run", "--file", "inbox/ambiguous.pdf",
+                        "--subproject", "admin", "--as-document"]
+            with contextlib.redirect_stdout(io.StringIO()):
+                module.main()
+            assert dispatched[-1] == ("document", "inbox/ambiguous.pdf", "admin",
+                                      {"document_type": None, "source_kind": "ordinary"})
+            (inbox / "research.pdf").write_bytes(b"paper fixture")
+            sys.argv = ["ingest_inbox.py", "--subproject", "admin", "--as-document", "inbox/ambiguous.pdf"]
+            preview = io.StringIO()
+            with contextlib.redirect_stdout(preview):
+                module.main()
+            lines = preview.getvalue().splitlines()
+            assert any("ambiguous.pdf" in line and "ingest_document.py" in line for line in lines)
+            assert any("research.pdf" in line and "ingest_paper.py" in line for line in lines)
     finally:
         (
             module.REPO, module.INBOX, module.sf.ensure_index, module.sf.lookup_exact,
@@ -839,11 +856,11 @@ def test_abbreviation_todo_binds_field_and_filters_page_identity():
 
 
 def test_uncertain_scores_request_api_review_without_changing_program_type():
-    original_read = module.read_pdf_text
-    original_metadata = module._is_academic_by_metadata
-    module._is_academic_by_metadata = lambda _path: False
+    original_read = module.inbox_plan.read_pdf_text
+    original_metadata = module.inbox_plan._is_academic_by_metadata
+    module.inbox_plan._is_academic_by_metadata = lambda _path: False
     try:
-        module.read_pdf_text = lambda *_args, **_kwargs: "Abstract\n" + ("正文 " * 100)
+        module.inbox_plan.read_pdf_text = lambda *_args, **_kwargs: "Abstract\n" + ("正文 " * 100)
         decision = module.classify_file_details(Path("inbox/uncertain.pdf"))
         assert decision["file_type"] == "document"
         assert decision["score"] == 1
@@ -851,25 +868,25 @@ def test_uncertain_scores_request_api_review_without_changing_program_type():
         assert decision["source_kind"] == "ordinary"
         assert decision["needs_api_review"]
 
-        module.read_pdf_text = lambda *_args, **_kwargs: "Abstract\nReferences\n" + ("正文 " * 100)
+        module.inbox_plan.read_pdf_text = lambda *_args, **_kwargs: "Abstract\nReferences\n" + ("正文 " * 100)
         decision = module.classify_file_details(Path("inbox/borderline.pdf"))
         assert decision["file_type"] == "document"
         assert decision["score"] == 2
         assert decision["needs_api_review"]
 
-        module.read_pdf_text = lambda *_args, **_kwargs: "Abstract\nReferences\nIntroduction\n" + ("正文 " * 100)
+        module.inbox_plan.read_pdf_text = lambda *_args, **_kwargs: "Abstract\nReferences\nIntroduction\n" + ("正文 " * 100)
         decision = module.classify_file_details(Path("inbox/borderline.pdf"))
         assert decision["file_type"] == "paper"
         assert decision["score"] == 3
         assert decision["needs_api_review"]
 
-        module.read_pdf_text = lambda *_args, **_kwargs: "普通文档\n" + ("正文 " * 100)
+        module.inbox_plan.read_pdf_text = lambda *_args, **_kwargs: "普通文档\n" + ("正文 " * 100)
         decision = module.classify_file_details(Path("inbox/document.pdf"))
         assert decision["score"] == 0
         assert decision["confidence"] == "high"
         assert not decision["needs_api_review"]
 
-        module.read_pdf_text = lambda *_args, **_kwargs: (
+        module.inbox_plan.read_pdf_text = lambda *_args, **_kwargs: (
             "Abstract\nReferences\nIntroduction\nKeywords\n" + ("正文 " * 100)
         )
         decision = module.classify_file_details(Path("inbox/paper.pdf"))
@@ -877,8 +894,8 @@ def test_uncertain_scores_request_api_review_without_changing_program_type():
         assert decision["confidence"] == "high"
         assert not decision["needs_api_review"]
     finally:
-        module.read_pdf_text = original_read
-        module._is_academic_by_metadata = original_metadata
+        module.inbox_plan.read_pdf_text = original_read
+        module.inbox_plan._is_academic_by_metadata = original_metadata
 
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory) / "notes.txt"
@@ -1695,6 +1712,37 @@ def test_abbreviation_decisions_close_only_matching_maintenance_action():
         resolver.REPO = old_repo
 
 
+def test_ambiguity_reused_only_for_same_evidence():
+    import resolve_abbreviations as resolver
+    candidate = {"token": "ASK", "raw": None, "occurrences": [{"title": "a"}, {"title": "b"}]}
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory).resolve()
+        review_rel = "temp/abbreviation-review/one.json"
+        review = root / review_rel
+        review.parent.mkdir(parents=True)
+        review.write_text(json.dumps({"candidates": [candidate]}))
+        receipt = {"components": {"abbreviations": {"review_file": review_rel}}}
+        with patch.object(resolver, "REPO", root):
+            resolver._close_maintenance_receipt(root / "receipt.json", receipt, {"ASK"},
+                {"remaining": [{"token": "ASK", "resolution_kind": "ambiguous"}]}, [{"token": "ASK"}])
+        assert receipt["components"]["abbreviations"]["warning_count"] == 1
+        receipt["components"]["abbreviations"]["reused_ambiguous_tokens"] = ["ASK"]
+        with patch.object(resolver, "REPO", root):
+            resolver._close_maintenance_receipt(root / "receipt.json", receipt, {"NEW"},
+                {"applied": [{"token": "NEW"}]}, [{"token": "ASK"}])
+        assert receipt["components"]["abbreviations"]["warning_count"] == 1
+        assert receipt["components"]["abbreviations"]["status"] == "completed"
+        reordered = {**candidate, "occurrences": list(reversed(candidate["occurrences"]))}
+        with patch.object(module, "REPO", root), patch.object(module.ic, "lightweight_abbr_resolve", return_value={"remaining": 1}), \
+             patch.object(module.ic, "_read_abbreviation_todo", return_value=([{"token": "ASK"}], [])):
+            for item, expected in [(reordered, "completed"), ({**candidate, "raw": ["new definition"]}, "agent_required")]:
+                result = types.SimpleNamespace(returncode=0, stdout=json.dumps({"warning_count": 1, "candidates": [item]}))
+                with patch.object(module.subprocess, "run", return_value=result):
+                    stats = module._auto_resolve_abbreviations("two")
+                assert stats["status"] == expected and stats["warning_count"] == 1
+                assert stats["reused_ambiguous"] == (expected == "completed")
+
+
 def test_abbreviation_decisions_cli_closes_linked_maintenance_receipt():
     import contextlib
     import io
@@ -2400,6 +2448,7 @@ def main():
     test_abbreviation_decisions_require_exact_pending_tokens_and_atomic_todo()
     test_abbreviation_decisions_accept_extracted_tokens_and_reject_malformed_batch()
     test_abbreviation_decisions_close_only_matching_maintenance_action()
+    test_ambiguity_reused_only_for_same_evidence()
     test_abbreviation_decisions_cli_closes_linked_maintenance_receipt()
     test_initial_maintenance_publication_and_historical_reconciliation()
     test_initial_maintenance_publication_and_historical_reconciliation(historical=False)

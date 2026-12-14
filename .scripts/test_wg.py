@@ -441,6 +441,9 @@ def test_ingest_wrapper_routes_external_file_and_resume_through_inbox():
         assert result["ok"] is True
         assert "--import-file" in calls[-1]
         assert "--import-name" in calls[-1]
+        pdf = module.build_parser().parse_args(["ingest", "/tmp/example.pdf", "--subproject", "admin", "--as-document"])
+        capture_call(module.cmd_ingest, pdf)
+        assert "--as-document" in calls[-1] and "--document-type" not in calls[-1]
         resume_args = type("A", (), {
             "file": None, "resume": "20260911-120000-image", "name": "",
             "subproject": "academic", "document_type": "", "ocr_result": "",

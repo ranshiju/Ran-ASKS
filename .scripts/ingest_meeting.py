@@ -1352,7 +1352,7 @@ def main() -> None:
         txt_path = (REPO / args.txt).resolve()
         if not txt_path.is_file():
             raise SystemExit(f"ERROR: 文件不存在: {args.txt}")
-        txn_id = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + slugify(txt_path.stem)[:20]
+        txn_id = datetime.now().strftime("%Y%m%d-%H%M%S-%f") + "-" + slugify(txt_path.stem)[:20]
         state = {
             "transaction_id": txn_id,
             "status": "dedup_check",

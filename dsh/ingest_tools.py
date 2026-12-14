@@ -199,8 +199,11 @@ def build_ingest_tools() -> list[ToolDefinition]:
         ToolDefinition(
             name="ingest_paper_inbox",
             description="inbox 下全部学术 PDF 批量摄入（ingest_paper.py --inbox，两阶段 prepare/commit）",
-            input_schema={"type": "object", "properties": {}, "required": []},
-            execute_fn=lambda args: _ingest_call(["ingest_paper.py", "--inbox"]),
+            input_schema={"type": "object", "properties": {
+                "files": {"type": "array", "minItems": 1, "items": {"type": "string"}}},
+                "required": []},
+            execute_fn=lambda args: _ingest_call(["ingest_paper.py", "--pdf-batch", *args["files"]]
+                                                 if "files" in args else ["ingest_paper.py", "--inbox"]),
         ),
         ToolDefinition(
             name="ingest_paper_pdf",

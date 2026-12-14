@@ -16,7 +16,7 @@ PAGE_LOCATOR_RE = re.compile(r"^(?:page-?)?(?P<start>\d+)(?:-(?P<end>\d+))?$", r
 TABLE_LOCATOR_RE = re.compile(r"^table:([^:]+):([A-Z]+(?:,[A-Z]+)*):R([1-9]\d*)(?:-R?([1-9]\d*))?$")
 TEXT_LOCATOR_SUFFIXES = {".md", ".txt", ".yaml", ".yml", ".json", ".jsonl", ".csv"}
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"})
-BINARY_SUFFIXES = {".pdf", ".docx", ".doc", ".pptx", ".xls", ".xlsx"} | IMAGE_SUFFIXES
+BINARY_SUFFIXES = {".mht", ".mhtml", ".pdf", ".docx", ".doc", ".pptx", ".xls", ".xlsx"} | IMAGE_SUFFIXES
 COMPANION_SCHEMA = "raw-companion-v1"
 FACT_PREDICATES = {
     "作者", "通讯作者", "发表于", "引用", "参会", "就读", "所属", "主讲",

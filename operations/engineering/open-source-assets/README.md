@@ -9,14 +9,14 @@ Explore recent ASKS creations and the capabilities behind them. Select a preview
 
 <table>
 <tr>
+<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><img src="gallery/works/llm-evolution-and-applications/cover.webp" width="280" alt="The Evolution and Applications of Large Language Models"></a></td>
 <td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><img src="gallery/works/mixt-academic-talk/cover.webp" width="280" alt="MixT: Tensor-Structured Compression for Efficient LLMs"></a></td>
 <td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><img src="gallery/works/presentation-assets/cover.webp" width="280" alt="PPT Asset Library"></a></td>
-<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-introduction/index.html"><img src="gallery/works/asks-introduction/cover.webp" width="280" alt="Introducing ASKS"></a></td>
 </tr>
 <tr>
+<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><strong>The Evolution and Applications of Large Language Models</strong></a><br><sub title="Date added">2026-12-14</sub></td>
 <td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><strong>MixT: Tensor-Structured Compression for Efficient LLMs</strong></a><br><sub title="Date added">2026-11-22</sub></td>
 <td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><strong>PPT Asset Library</strong></a><br><sub title="Date added">2026-11-14</sub></td>
-<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-introduction/index.html"><strong>Introducing ASKS</strong></a><br><sub title="Date added">2026-11-03</sub></td>
 </tr>
 </table>
 
@@ -68,7 +68,32 @@ be approximate; factual answers return to version-bound source evidence.
 These surfaces guide later work while factual use returns to source-addressed
 evidence.*
 
-## Recent updates: v0.30.0
+## What's new in v0.32.0
+
+**Before your first inbox run after upgrading, review the scan plan.** ASKS now
+looks inside subfolders. Move backups you want to keep out of the queue outside
+`inbox/`. Files with the same name keep distinct paths. PDF references are
+matched in the same folder. Install the `office` extra to read saved MHT and
+MHTML articles offline. See the [inbox guide](operations/INBOX.md).
+
+To explore relationships across the academic collection, run this command
+from the workspace root with the `visual` extra installed.
+
+```bash
+python3 .scripts/wg.py graph-visualize --atlas academic --html
+```
+
+Search for a node and select it to see its neighbors and supporting sources.
+Omit `--html` to export a PNG. Check source paths before sharing a
+[graph export](operations/GRAPH_VISUALIZE.md).
+
+For [teaching slides](operations/PRESENTATION.md), each slide task includes
+the lesson outline, progress, time budget and nearby material. See how a
+student moves from predicting words to evaluating experimental evidence in
+[The Evolution and Applications of Large Language Models](https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html),
+a 14-slide Chinese lesson with speaker notes and a PDF.
+
+### Earlier highlights from v0.30.0
 
 Author-work inventory now has a shared, offline `wg.py author-works` entry point.
 It combines registered author identities, author links and source-backed metadata,

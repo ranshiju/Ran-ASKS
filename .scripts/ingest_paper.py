@@ -35,6 +35,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / ".scripts"))
 import agent_task
 import inbox_state
+import inbox_plan
 import trash_util
 from predicate_governance import DEFAULT_CONFIG, govern as govern_predicates, normalize_predicate
 import ingest_common as ic
@@ -103,7 +104,7 @@ BIBLIOGRAPHIC_VALIDATOR_VERSION = "bibliographic-review-validator-v4"
 WIKI_VALIDATOR_VERSION = "paper-wiki-validator-v2"
 SEMANTIC_VALIDATOR_VERSION = "paper-semantic-validator-v3"
 GRAPH_PREFLIGHT_VALIDATOR_VERSION = "graph-plan-preflight-v2"
-BIBLIOGRAPHIC_CANDIDATE_PROVIDER_VERSION = "bibliographic-candidate-provider-v12"
+BIBLIOGRAPHIC_CANDIDATE_PROVIDER_VERSION = "bibliographic-candidate-provider-v13"
 API_WORKSPACE_OPERATION = "ingest_paper_workspace"
 PAPER_CLAIM_QUALIFICATION_RULES = (
     "保留原文的作者归属、推测/预期/已证语气、否定和适用条件；来源明确的猜想与不确定结论有价值，按其原有贡献、限制或展望角色保留完整命题，不升级为已证事实。",
@@ -294,11 +295,8 @@ def identifier_slug(text: str) -> str:
 
 def inbox_pdf_paths() -> list[Path]:
     """返回 inbox 中待摄入的 PDF，按路径稳定排序。"""
-    inbox = REPO / "inbox"
-    return sorted(
-        (path for path in inbox.iterdir() if path.is_file() and path.suffix.lower() == ".pdf"),
-        key=lambda path: path.name.casefold(),
-    ) if inbox.is_dir() else []
+    sources, _ = inbox_plan.discover_sources(REPO / "inbox", REPO)
+    return [path for path in sources if path.suffix.lower() == ".pdf"]
 
 
 def new_state_for_pdf(pdf_path: Path) -> dict:
@@ -306,7 +304,7 @@ def new_state_for_pdf(pdf_path: Path) -> dict:
     return {
         "transaction_id": datetime.now().strftime("%Y%m%d-%H%M%S-%f") + "-" + slugify(pdf_path.stem)[:20],
         "status": "dedup_check",
-        "source": str(pdf_path.relative_to(REPO)),
+        "source": pdf_path.relative_to(REPO).as_posix(),
         "bibliography_source_policy": "free_external_first",
         "retry_count": 0,
         "errors": [],
@@ -1190,6 +1188,14 @@ def _extract_pdf_front_matter_blocks(doc, max_pages: int = 2) -> list[dict]:
     return blocks
 
 
+# IEEE bylines put the grade between a name and the society. Preserve the
+# author boundary even when PDF extraction joins IEEE and the next name.
+_IEEE_BYLINE_GRADE = re.compile(
+    r"(?:^|,)\s*(?:(?:Graduate Student|Student|Senior|Life Senior|Life)\s+Member|"
+    r"Member|(?:Life\s+)?Fellow)\s*,\s*IEEE\b", re.I | re.M,
+)
+
+
 def _layout_person_names(text: str) -> list[str]:
     """Extract conservative person-name candidates from one title-page block."""
     names = []
@@ -1226,7 +1232,7 @@ def _layout_person_names(text: str) -> list[str]:
             )
         )
 
-    for raw_line in str(text or "").splitlines():
+    for raw_line in _IEEE_BYLINE_GRADE.sub(", ", str(text or "")).splitlines():
         line = clean(raw_line)
         if not line:
             continue
@@ -1794,6 +1800,7 @@ def _repeated_title_authors(md_text: str) -> list[str]:
             # Superscript markers also delimit names when extraction loses a
             # comma or a line break. Erasing them would concatenate two people.
             author_line = re.sub(r"<sup\b[^>]*>.*?</sup>", ", ", author_line, flags=re.I)
+            author_line = _IEEE_BYLINE_GRADE.sub(", ", author_line)
             authors = []
             for value in re.split(r",\s*|\s+and\s+", author_line):
                 value = " ".join(value.split()).strip(" ,")
@@ -8216,12 +8223,17 @@ def _batch_item_payload(state: dict) -> dict:
     return inbox_state.output_payload(state, payload)
 
 
-def run_inbox_batch(verbose: bool) -> int:
+def run_inbox_batch(verbose: bool, selected: list[str] | None = None) -> int:
     """两阶段批量摄入：Phase 1 全部准备到 graph_ready 屏障；全部就绪后 Phase 2 批量写图。
 
     任一论文未就绪则屏障保持（不写任何图），输出 partial 交 agent 介入。返回退出码。
     """
     pdf_paths = inbox_pdf_paths()
+    if selected is not None:
+        eligible = {p.relative_to(REPO).as_posix(): p for p in pdf_paths}
+        if len(set(selected)) != len(selected) or any(p not in eligible for p in selected):
+            raise SystemExit("批次包含重复或已不在待摄入队列中的 PDF，请重新扫描")
+        pdf_paths = [eligible[p] for p in selected]
     if not pdf_paths:
         print(json.dumps(inbox_state.batch_output_payload(
             items=[], status="completed", phase="commit",
@@ -8231,7 +8243,7 @@ def run_inbox_batch(verbose: bool) -> int:
     prepared: list[dict | None] = [None] * len(pdf_paths)
     pending: list[tuple[int, dict]] = []
     for index, pdf_path in enumerate(pdf_paths):
-        source = str(pdf_path.relative_to(REPO))
+        source = pdf_path.relative_to(REPO).as_posix()
         existing = find_ready_txn(source)
         if existing:
             prepared[index] = existing
@@ -8487,6 +8499,7 @@ def main() -> None:
     source_group = parser.add_mutually_exclusive_group(required=True)
     source_group.add_argument("--pdf", help="inbox/ 下的单个 PDF 文件路径")
     source_group.add_argument("--inbox", action="store_true", help="按文件名顺序循环摄入 inbox/ 下的全部 PDF")
+    source_group.add_argument("--pdf-batch", nargs="+", help="摄入已分类的 inbox PDF 路径列表")
     source_group.add_argument("--resume", help="恢复已有事务 ID")
     source_group.add_argument("--agent-workspace", help="读取单次 Agent workspace 的结构化任务包")
     source_group.add_argument("--agent-check", help="校验单次 Agent workspace，不落位、不写图")
@@ -8575,7 +8588,7 @@ def main() -> None:
         print(json.dumps(validate_transaction(state), ensure_ascii=False, indent=2))
         return
     else:
-        raise SystemExit(run_inbox_batch(args.verbose))
+        raise SystemExit(run_inbox_batch(args.verbose, args.pdf_batch))
 
     result = run_one(state, args.verbose)
     _sync_quality_status(result)

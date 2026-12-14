@@ -26,17 +26,25 @@ def discover(pdf: Path, *, same_name_only: bool = False) -> list[Path]:
     if not pdf.parent.is_dir():
         return []
     entries = list(pdf.parent.iterdir())
-    pdf_stems = {p.stem.casefold() for p in entries if p.suffix.lower() == ".pdf"}
+    pdf_stems = {p.stem.casefold() for p in entries if _is_pdf_source(p)}
     candidates = [p for p in entries if p.suffix.lower() in SUFFIXES and not p.name.startswith(".")
                   and (p.stem.casefold() == pdf.stem.casefold()
                        or (not same_name_only and p.stem.casefold() not in pdf_stems))]
     return sorted(candidates, key=lambda p: (p.stem.casefold() != pdf.stem.casefold(), p.name.casefold()))
 
 
-def associated_paths(directory: Path) -> set[Path]:
-    """Metadata stays out of an inbox's independent content queue."""
-    return {sidecar for pdf in directory.glob("*") if pdf.suffix.lower() == ".pdf" and pdf.is_file()
-            for sidecar in discover(pdf)} if directory.is_dir() else set()
+def _is_pdf_source(path: Path) -> bool:
+    return (path.suffix.lower() == ".pdf" and not path.name.startswith(".")
+            and not path.is_symlink() and path.is_file())
+
+
+def associated_paths(directory: Path, entries: list[Path] | None = None) -> set[Path]:
+    """In a PDF's directory each visible bibliography belongs to a PDF or is shared."""
+    if entries is None:
+        entries = list(directory.iterdir()) if directory.is_dir() else []
+    if not any(_is_pdf_source(p) for p in entries):
+        return set()
+    return {p for p in entries if p.suffix.lower() in SUFFIXES and not p.name.startswith(".")}
 
 
 def parse_ris(text: str) -> list[dict]:

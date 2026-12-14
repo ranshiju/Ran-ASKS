@@ -7,6 +7,29 @@ manifests and checksums.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-14
+
+### Version decision / 版本判断
+
+- MINOR: Add domain-wide graphs, recursive inbox ingestion and lesson-aware slide planning while preserving existing plan formats.
+- MINOR（中文）：兼容新增单域关系全图、递归收件箱摄入和按整讲上下文备课，保留既有计划格式。
+
+### Highlights
+
+- Explore a knowledge domain in a searchable graph. Select a node to inspect its relationships and sources, or export a PNG and a JSON record of the graph.
+- Organize the inbox in subfolders. ASKS distinguishes same-named files by path, matches PDF references within each folder, and reads saved MHT and MHTML articles offline with the office extra. Review PDF routing and select individual files for document ingestion.
+- Plan teaching slides against the whole lesson. Each slide task shows the lesson outline, progress, time budget and adjacent material. Existing plans remain valid.
+- Trace document dates to their evidence, reuse ambiguity decisions while the evidence stays unchanged, and check quotations in long documents. Manuscript guidance now asks what a result adds to prior work and how clearly the abstract conveys that contribution.
+- Explore [The Evolution and Applications of Large Language Models](https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html) in the Gallery. Download the 14-slide Chinese lesson as a PowerPoint with speaker notes or a PDF.
+
+### 主要更新
+
+- 按知识域浏览可搜索的关系全图。选中节点即可查看关系和来源，也可导出 PNG 图片和记录图中关系与来源的 JSON 文件。
+- 收件箱支持按子目录整理材料，按路径区分同名文件，在 PDF 所在目录匹配参考文献。安装 office 可选依赖后，可离线读取 MHT 和 MHTML 网页存档。扫描时可核对 PDF 分类，将指定文件作为普通文档摄入。
+- 教学课件的逐页任务会显示整讲提纲、进度、时间预算和相邻页材料。已有演示文稿计划可继续使用。
+- 文档日期可回查依据，缩写证据不变时可复用歧义判断，长文档摄入加强逐字引文校验。论文诊断与摘要写作会核对相对前作的具体推进，以及摘要能否传达这项贡献。
+- Gallery 新增[《大语言模型的演进与应用》](https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html)，提供 14 页中文课件、带讲者备注的 PowerPoint 和 PDF。
+
 ## [0.31.0] - 2026-11-25
 
 ### Version decision / 版本判断
@@ -1002,5 +1025,7 @@ manifests and checksums.
 
 [0.30.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.30.0
 
-[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.31.0...HEAD
 [0.31.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.31.0
+
+[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.32.0

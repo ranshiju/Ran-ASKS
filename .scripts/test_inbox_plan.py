@@ -11,11 +11,35 @@ assert spec.loader is not None
 spec.loader.exec_module(module)
 
 
+def make_pdf(path, producer="pdfTeX-1.40"):
+    import fitz
+    with fitz.open() as pdf:
+        pdf.new_page()
+        pdf.set_metadata({"producer": producer})
+        pdf.save(path)
+
+
+def test_pdf_plan_matches_dispatch_and_skips_mixed_batch():
+    import ingest_inbox
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        for i, (producer, kind) in enumerate([
+                ("macOS Quartz PDFContext", "document"), ("LaTeX", "paper"), ("Textile", "document")]):
+            path = root / f"{i}.pdf"
+            make_pdf(path, producer)
+            plan = module.classify(path)
+            assert (plan["kind"] == "paper-pdf") == (kind == "paper")
+            assert ingest_inbox.classify_file_details(path)["file_type"] == kind
+        from unittest.mock import patch
+        with patch.object(module, "REPO", root.parent):
+            assert not module.build_plan(root)["routing"]["batch_eligible"]
+
+
 def test_one_pdf_is_create_not_batch():
     with tempfile.TemporaryDirectory() as directory:
         inbox = Path(directory) / "inbox"
         inbox.mkdir()
-        (inbox / "Paper Title.pdf").write_bytes(b"pdf")
+        make_pdf(inbox / "Paper Title.pdf")
         old_repo = module.REPO
         module.REPO = Path(directory)
         try:
@@ -36,7 +60,7 @@ def test_three_pdfs_are_batch_eligible():
         inbox = Path(directory) / "inbox"
         inbox.mkdir()
         for number in range(3):
-            (inbox / f"paper-{number}.pdf").write_bytes(b"pdf")
+            make_pdf(inbox / f"paper-{number}.pdf")
         old_repo = module.REPO
         module.REPO = Path(directory)
         try:
@@ -80,7 +104,46 @@ def test_hidden_control_and_system_entries_are_not_planned():
         assert plan["routing"]["batch_eligible"] is False
 
 
+def test_recursive_plan_execution_and_paper_selection_agree():
+    from unittest.mock import patch
+    import ingest_inbox
+    import ingest_paper
+    import inbox_source_policy
+
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory).resolve()
+        inbox = root / "inbox"
+        (root / "system-tools").mkdir()
+        names = ["facts-pending.md", "a/shared.pdf", "a/shared.bib", "b/deeper/shared.pdf",
+                 "b/deeper/facts-pending.md", "b/deeper/supplement.mhtml", "b/protected.md",
+                 "b/.hidden/data.md", "b/@eaDir/thumbnail.jpg", "b/#recycle/old.pdf",
+                 "source-retention/internal.json", "c/library.ris", "c/.hidden.pdf"]
+        for name in names:
+            path = inbox / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"fixture")
+        (inbox / "a/loop").symlink_to(inbox, target_is_directory=True)
+        (inbox / "c/link.pdf").symlink_to(inbox / "a/shared.pdf")
+        inbox_source_policy.retain_original(root, inbox / "b/protected.md")
+        expected = {"a/shared.pdf", "b/deeper/shared.pdf", "b/deeper/facts-pending.md",
+                    "b/deeper/supplement.mhtml", "c/library.ris"}
+        with patch.object(module, "REPO", root), patch.object(ingest_inbox, "REPO", root), \
+                patch.object(ingest_inbox, "INBOX", inbox), patch.object(ingest_paper, "REPO", root):
+            plan = module.build_plan(inbox)
+            items = {row["path"].removeprefix("inbox/"): row for row in plan["items"]}
+            assert set(items) == expected | {"facts-pending.md"}
+            assert items["a/shared.pdf"]["bibliography_sidecars"] == ["inbox/a/shared.bib"]
+            assert items["b/deeper/shared.pdf"]["bibliography_sidecars"] == []
+            assert items["b/deeper/facts-pending.md"]["kind"] == "document"
+            assert items["b/deeper/supplement.mhtml"]["kind"] == "document"
+            assert plan["retained_sources"] == ["inbox/b/protected.md"]
+            assert {p.relative_to(inbox).as_posix() for p in ingest_inbox.scan_inbox()} == expected
+            assert ingest_paper.inbox_pdf_paths() == [inbox / "a/shared.pdf", inbox / "b/deeper/shared.pdf"]
+
+
 def main():
+    test_pdf_plan_matches_dispatch_and_skips_mixed_batch()
+    test_recursive_plan_execution_and_paper_selection_agree()
     test_one_pdf_is_create_not_batch()
     test_three_pdfs_are_batch_eligible()
     test_empty_facts_pending_is_not_a_fact_ingest()

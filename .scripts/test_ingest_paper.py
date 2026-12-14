@@ -1093,6 +1093,23 @@ def test_title_author_superscripts_preserve_missing_comma_boundaries():
     assert any(w["issue"] == "bibliographic_authors_incomplete" for w in warnings)
 
 
+def test_ieee_grades_preserve_author_boundaries_and_missing_author_check():
+    byline = ("Alice Example, Senior Member, IEEE, Bob Builder, Student Member, IEEE "
+              "Carol Researcher, Fellow, IEEE")
+    expected = ["Alice Example", "Bob Builder", "Carol Researcher"]
+    md = "# Example paper\n\n" + byline
+    assert module._layout_person_names(byline) == expected
+    assert module._repeated_title_authors(md) == expected
+    candidates = module.build_bibliographic_candidates({}, md)
+    review = {"doc_type": "paper", "bibliographic": {
+        "title": {"value": "Example paper"}, "authors": {"value": expected},
+    }}
+    assert module.validate_bibliographic_review(review, candidates, md) == []
+    review["bibliographic"]["authors"]["value"] = expected[:2]
+    errors = module.validate_bibliographic_review(review, candidates, md)
+    assert any("缺少标题作者块中的姓名: Carol Researcher" in e for e in errors)
+
+
 def test_mixed_author_affiliation_row_uses_source_bound_review():
     for tail in (
         "<sup>1</sup>Example University, Singapore Research Group",
@@ -5017,7 +5034,7 @@ def test_run_prepare_passes_through_terminal_status():
             module.inbox_state.save = original_save
 
 
-def _inbox_batch_harness(prep_states, commit_to="completed"):
+def _inbox_batch_harness(prep_states, commit_to="completed", selected=None):
     """跑 run_inbox_batch，用桩替换 prepare/commit；返回 (exit_code, stdout, calls)。"""
     import io, contextlib
     calls = {"prepare": [], "commit": []}
@@ -5046,11 +5063,18 @@ def _inbox_batch_harness(prep_states, commit_to="completed"):
             module._run_phase = fake_phase
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                code = module.run_inbox_batch(False)
+                code = module.run_inbox_batch(False, selected)
         finally:
             (module.REPO, module.inbox_pdf_paths, module.find_ready_txn,
              module.new_state_for_pdf, module._run_phase) = orig
     return code, buf.getvalue(), calls
+
+
+def test_paper_batch_uses_only_classified_paths():
+    states = {name: {"source": "inbox/" + name, "transaction_id": name, "paper_id": name,
+                     "status": "graph_ready"} for name in ("selected.pdf", "later.pdf")}
+    _, _, calls = _inbox_batch_harness(states, selected=["inbox/selected.pdf"])
+    assert calls == {"prepare": ["selected.pdf"], "commit": ["selected.pdf"]}
 
 
 def test_run_inbox_batch_barrier_holds_when_not_ready():

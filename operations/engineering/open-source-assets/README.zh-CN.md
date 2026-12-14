@@ -9,14 +9,14 @@
 
 <table>
 <tr>
+<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><img src="gallery/works/llm-evolution-and-applications/cover.webp" width="280" alt="大语言模型的演进与应用"></a></td>
 <td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><img src="gallery/works/mixt-academic-talk/cover.webp" width="280" alt="MixT 学术报告"></a></td>
 <td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><img src="gallery/works/presentation-assets/cover.webp" width="280" alt="PPT 素材库"></a></td>
-<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-introduction/index.html"><img src="gallery/works/asks-introduction/cover.webp" width="280" alt="ASKS 总介绍"></a></td>
 </tr>
 <tr>
+<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><strong>大语言模型的演进与应用</strong></a><br><sub title="收录日期">2026-12-14</sub></td>
 <td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><strong>MixT 学术报告</strong></a><br><sub title="收录日期">2026-11-22</sub></td>
 <td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><strong>PPT 素材库</strong></a><br><sub title="收录日期">2026-11-14</sub></td>
-<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-introduction/index.html"><strong>ASKS 总介绍</strong></a><br><sub title="收录日期">2026-11-03</sub></td>
 </tr>
 </table>
 
@@ -65,7 +65,21 @@ Markdown 版是默认在线阅读入口。PDF 保留用于下载和打印，不�
 *保留的来源被编译为互补的 Wiki 与图结构界面。这些界面为后续工作提供导航，
 而事实使用最终返回到具有明确地址的来源证据。*
 
-## 近期更新：v0.30.0
+## v0.32.0 新功能
+
+**升级后首次摄入前，请先核对收件箱扫描计划。** 系统现在会递归扫描子目录。若有仅供备份的材料，请提前移出 `inbox/`。同名文件按相对路径区分，PDF 在所在目录匹配书目文件。安装 `office` 可选依赖后，还能离线读取 MHT 和 MHTML 网页存档。详见[收件箱指南](operations/INBOX.md)。
+
+安装 `visual` 可选依赖后，在工作区根目录运行以下命令，即可浏览学术域的可溯源关系全图。
+
+```bash
+python3 .scripts/wg.py graph-visualize --atlas academic --html
+```
+
+搜索并点选节点，可查看相邻节点、关系和支持这些关系的来源。去掉 `--html` 可导出 PNG。对外分享前，请先检查[导出文件](operations/GRAPH_VISUALIZE.md)中的来源路径。
+
+制作[教学课件](operations/PRESENTATION.md)时，每页任务都会带上整讲提纲、进度、时间预算和相邻页材料。Gallery 新增 14 页中文课件[《大语言模型的演进与应用》](https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html)，从预测下一个词讲到如何判断实验证据，提供带讲者备注的 PPTX 和 PDF。
+
+### v0.30.0 主要功能
 
 新增离线共享入口 `wg.py author-works`，联合注册作者身份、作者关系及来源支持的元数据，
 返回覆盖范围、重复候选与逐项依据，并可复算已审阅分类。候选数不自动等于作者发表总数。

@@ -126,7 +126,7 @@ class DiagnosisIntegrationTest(unittest.TestCase):
         self.assertEqual(SKILL.name, metadata["name"])
         self.assertEqual(interface["display_name"], "稿件诊断")
         self.assertIn("$manuscript-diagnosis", interface["default_prompt"])
-        self.assertIn("Manuscript_Diagnosis_draft.md", text)
+        self.assertIn("Manuscript_Diagnosis_draft.txt", text)
         self.assertIn("## Core Literature Gate", text)
         self.assertIn("Do not upload", text)
         self.assertTrue(25 <= len(interface["short_description"]) <= 64)

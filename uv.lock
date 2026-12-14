@@ -866,6 +866,7 @@ analysis = [
     { name = "tiktoken" },
 ]
 office = [
+    { name = "lxml" },
     { name = "openpyxl" },
     { name = "pillow" },
     { name = "python-docx" },
@@ -894,6 +895,7 @@ visual = [
 
 [package.metadata]
 requires-dist = [
+    { name = "lxml", marker = "extra == 'office'", specifier = ">=5,<7" },
     { name = "matplotlib", marker = "extra == 'visual'", specifier = ">=3.10,<4" },
     { name = "networkx", marker = "extra == 'visual'", specifier = ">=3.5,<4" },
     { name = "numpy", marker = "extra == 'analysis'", specifier = ">=2.0,<3" },

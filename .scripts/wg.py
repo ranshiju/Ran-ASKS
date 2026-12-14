@@ -301,6 +301,9 @@ def cmd_ingest(args):
     if sum(bool(value) for value in (args.file, args.resume, pasted)) != 1:
         return envelope("ingest", None, status="error",
                         error="必须且只能提供一个 file、--stdin 或 --resume")
+    as_document = getattr(args, "as_document", False)
+    if as_document and (not args.file or Path(args.file).suffix.lower() != ".pdf" or args.subproject == "academic"):
+        return envelope("ingest", None, status="error", error="--as-document 需要单个 PDF 和非学术域")
     if keep_source and not args.file:
         return envelope("ingest", None, status="error", error="--keep-source 只能用于文件附件")
     command = [sys.executable, str(SCRIPTS / "ingest_inbox.py"), "--run"]
@@ -355,6 +358,8 @@ def cmd_ingest(args):
         command.extend(["--subproject", args.subproject])
         if args.document_type:
             command.extend(["--document-type", args.document_type])
+    if as_document:
+        command.append("--as-document")
     if args.ocr_result:
         command.extend(["--ocr-result", args.ocr_result])
     if getattr(args, "allow_remote_ppt", False):
@@ -669,7 +674,7 @@ def cmd_library_or_graph(args):
         script, forwarded = 'presentation_asset.py', args.asset_args
     else:
         script, forwarded = 'graph_visualize.py', []
-        for field in ('output','graph','node','query','radius','max_nodes','max_edges','predicates','types','dpi'):
+        for field in ('output','graph','atlas','node','query','radius','max_nodes','max_edges','predicates','types','dpi'):
             value = getattr(args, field, None)
             if value is not None:
                 forwarded.extend(['--'+field.replace('_','-'), str(value)])
@@ -985,6 +990,7 @@ def build_parser():
     p.add_argument("--name", default="", help="外部附件进入 inbox 时使用的文件名")
     p.add_argument("--subproject", default="academic",
                    choices=("academic", "admin", "teaching", "business"))
+    p.add_argument("--as-document", action="store_true", help="按指定非学术域的普通文档接收单个 PDF")
     p.add_argument("--document-type", default="",
                    choices=("", "editorial", "academic-reference", "conference-summary"))
     p.add_argument("--ocr-result", default="", help="已有源绑定 OCR JSON 回执")

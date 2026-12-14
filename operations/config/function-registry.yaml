@@ -418,7 +418,7 @@ functions:
 
   knowledge.visualize:
     title: 知识图可视化
-    summary: 只读选择主题、节点邻域和关系，生成有界有向图及可回溯的本地来源清单。
+    summary: 按主题查看有向邻域，或按 Raw 来源域绘制可追溯关系全图，导出本地交互图、PNG 与来源清单。
     kind: function
     audience: [user, agent]
     control_owners: [host_agent, code]
@@ -431,7 +431,7 @@ functions:
         graph-visualize: [general]
       wg: [graph-visualize]
       cli: [.scripts/graph_visualize.py]
-    protocols: [graph-visualization-v1]
+    protocols: [graph-visualization-v1, graph-atlas-v1]
 
   artifact.cv:
     title: 简历制作与维护

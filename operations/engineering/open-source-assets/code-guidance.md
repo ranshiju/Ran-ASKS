@@ -99,6 +99,7 @@
 - **论文撰写与优化持续工作**：`write/academic-manuscript` 派发 `operations/research/manuscript-improvement.md`，仓库 `manuscript-improvement` skill 提供发现入口。使用 research 工作区的 manuscript 事项保存版本、进度与下一步，question 事项跟踪文献需求；受管摄入后核验来源并接续原位置。正文模板位于 `operations/research/templates/manuscript-work-items.md`。按证据组织写作并与原稿比较，shared 仅负责路由与工作区存储，无额外模型或定时控制循环。
 - **presentation 组合**：明确要求协作制作原生 PPT 时加载 `presentation/create`，不切换项目状态；阶段1B已提供整套原生组装与三项独立 Agent task/check/commit 入口，真实用户验收待完成；PPT形式检查、PPT引用脱敏仅明确指令触发，PPT证据核查仅用户有具体疑问时执行，三项独立且不是默认交付门禁；不得把合成测试确认冒充真实用户验收。只写讲稿/文字提纲仍用 write。Route task 与按需 capability 的覆盖关系由功能注册表声明，运行时校验再与 `ROUTES`、`CAPABILITY_ROUTES` 和工程能力包精确对账。
 - **模板与设计选择（Agent/shared）**：`presentation/create` 派发“模板发现与页面设计选择”。Agent按表达任务检索、show核验、use实例化并记录采用/不采用理由，先完成代表页的制作期反馈再扩展同类页；整套模式不增用户审批，视觉否定反馈不能被API通过覆盖。模板实例与固定IR导出尚未打通，不将抄回title称为保留模板设计。shared的design prepare新页不预选布局，已有设计原样接续；规则与模型判断保持Agent职责。Agent创作同时覆盖模板库与已摄入PPT来源：候选不足时定位原页并经extract在副本适配；按背景可读区域和语义层级安排文字。接续先核对用户当前落盘哈希，保留手改版本；中西文字体槽、环境可用性及实际渲染分别核验。具体动作与修订归纳边界统一见PRESENTATION“既有模板适配与用户修订复盘”，不新增renderer、默认审核或全局字体/字号。
+- **创作用途（Agent/shared）**：提纲前沿 PRESENTATION“教学与学术报告的用途选择”确定目标。共享计划支持可选 `presentation_kind`，prepare 将已提交的用途与对应规范交给宿主，沿用既有计划快照和修订语义。
 - **学术报告创作经验（Agent）**：`presentation/create` 派发 `operations/PRESENTATION.md` 的“学术论文报告的叙事与风格”。宿主在思路讨论或自动规划时按内容确定重要科学问题由一页还是多页引出，不固定页码或顺序；再定每页主职责，以背景建立动机和问题重要性，用已有方法的操作思路、控制量及本文具体推进呈现创新；信息主位按理解依赖安排，构造实例可先方法后收益；优先核验代表性应用尺寸并联动更新公式/图形/计数，必要条件就近、详细推导进备注。标题凝练、编号留独立间距，公式沿用有效的可编辑方案。经典背景与本文结果按阅读依赖分工，先核心发现再解释细节，协议页按实际职责命名，重复结论合并。核心文献/原图与主张对应；影响力证据按需核验，引用量标数据库和日期。强主张明确对象、行为及基准，总结依据摘要/讨论连接贡献、收益与意义，展望另明证据状态。交付前连读标题/核心句/图文/收束语并自主修正已能判断的叙事与层级问题，复用用户反馈，按原逐页或整套节奏推进。相关研究与本团队前期工作明确归属，异质方法按实际构造准确概括，概念对应区分等价/借鉴；局部修订复用当前文件与有效上下文，按影响范围验证。细则由PRESENTATION维护，不增加shared语义评分、默认模型审核或确认阶段。
 - **关键文献需求与接续（Agent）**：`presentation/create` 同时派发 PRESENTATION 的“先理解论文思路，再组织报告”与“关键文献缺口与摄入接续”。宿主在定提纲前提炼原文论证链，优先沿用其科学逻辑，按受众/时长调整页序并简记来源与必要重组理由；从原论文关键引文出发，按页面需求优先查知识库并读原文，关键缺口主动提示摄入，复用既有授权及 query/ingest 入口，在项目简报或 `notes/literature-needs.md` 保留用途、来源、证据状态与下一步；摄入后回溯 Raw 并接续原页。入库、阅读和论证支持分别确认，普通背景不阻塞；不新增 shared 状态机、API 调用或默认 PPT 证据核查。
 - **图片创作选项**：先确定图要解释的关系，再选复用、原生、API图元或API位图。有限图元沿 `presentation_artwork.py generate --creator agent|api --brief <json>`，显式API返回有界JSON，shared校验后导出SVG/原生HTML；位图按需加载 `illustration`，用其raster路径复用comic_generation真实图片API。真实生图与图元生成分开命名，按模型目录、既有授权及public输入边界调用；作图和独立视觉审阅分开。位图负责形象与材质，文字/精确关系优先原生；可用素材的局部位置问题先重排，有具体缺陷才重生成。接口细则见PRESENTATION“图片创作方式”和ILLUSTRATION，不另建封面生成器或默认模型轮次。
@@ -1388,6 +1389,7 @@ python3 .scripts/test_presentation_runtime.py --render
 - **定位**：先接续已有项目，再 `init --project projects/<workspace> --plan <json>`；store 限定一级项目的 presentations/<id>，拒绝符号链接、外部路径和直接 Raw 写入。
 - **事务**：严格 expected revision + 本机 flock；完整新 revision/file hashes/receipt fsync 后切换 current.json；旧版本不覆盖，孤立 revision 只报告，不按 mtime 选最新。assets 保留源字节及已批准预览；不是 Synology 跨设备锁。
 - **状态**：set-content → approve-content → set-design → approve-design → build → review → lock；review=failed 阻断 lock，unlock 必须有明确用户来源。内容/主题/来源变化按依赖失效，锁页受影响先拒绝并列出页面；更新其他独立页保持锁页快照。完整 JSON 字段按需读 PRESENTATION 的“阶段1A 命令与数据协议”。
+- **教学接续**：仅 `presentation_kind=teaching` 的 content/design prepare 从同一 revision 按 session.slide_order 派生 `context.lesson`，含用途、课时、预算秒数总和与逐页 ID、内容标题（未写为 null）、阶段、时间预算。存在相邻内容时追加 previous_content / next_content 输入定位，正文、备注和来源留在原文件。语义取舍由宿主完成，沿用原计划、校验和批准快照。
 - **设计任务**：`prepare --kind design` 新页返回空layout_id及定向设计规范locator，check/commit沿原validator拒绝未选择值；显式选择支持布局才可提交，已有设计不重置。候选不能充当设计建议或用户批准。
 - **renderer**：`.scripts/presentation_render.py` 只提供 title/image_text/flow；固定 IR 几何和原生文本/矩形/连接线/独立图片，复用本地 PPTX→PDF→PNG，核对原生对象与回读文字。fc-list 字体文件清单、依赖版本/源码/实际字体写入指纹；缺项或变更阻断旧图确认，不冒充视觉检查或字体等价。
 - **边界**：没有外部 build-pass 导入接口；整套最终组装由 presentation_delivery 承担；没有页码、任意模板、图表编辑器或自动事实认证。status 固定 local_only，报告 blocked/过期/实际预览路径；commit 的 committed 只说明状态提交，不代表用户或整套验收。
@@ -1600,6 +1602,8 @@ python3 .scripts/visual_to_editable_ppt.py <figure.png|document.pdf> \
 - **模板统一功能**：`artifact.slide_library` 经 `wg.py slide-library` 及 `route.py --capability slide-library` 发现，契约见 `operations/SLIDE_LIBRARY.md`。`show --template` 核验并返回来源版本/页码、用途限制、槽位及容量；`use --template [--values] --output` 按类型复制或填充。temp 目标与受管工作区 drafts 下的新单页目录均支持；项目输出限一页，保留原生对象、模板和源哈希。实例创建不替代用户验收。
 
 ### 5.12 知识图可视化
+
+- `--atlas <域>` 从单域 Raw 支撑的可追溯关系生成 PNG 或交互 HTML，真实三元组、绘图节点对和来源分别计数；可选 `--node` 聚焦，统计口径见上述功能规范。
 
 - `knowledge.visualize` 经 `wg.py graph-visualize` 及 `route.py --capability graph-visualize` 调用，契约见 `operations/GRAPH_VISUALIZE.md`。使用 `graph_lib.connect(read_only=True)` 读取已有图快照，保持多重有向边及 `edges.source` / `edge_evidence` 来源。
 - `--query <关键词>` 或 `--node <path>` 选种子，`--radius 0..4`、`--types`、`--predicates` 控制范围；默认80节点/200边，上限300/1200，显示省略种子/节点/关系数量。HTML 支持缩放、平移、按关系筛选和来源侧栏；PNG 带箭头和关系标签，同名 JSON 保存完整所选导航记录。
