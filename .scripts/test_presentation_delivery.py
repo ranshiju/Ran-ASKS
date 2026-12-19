@@ -62,6 +62,63 @@ class DeliveryTests(unittest.TestCase):
         self.assembler = self.patches[-1].start()
         self.delivery = pd.Delivery(self.store)
 
+    def test_title_outline_follows_slide_relationships_and_skips_unidentified_text(self):
+        import json
+        import zipfile
+        from pptx_structure import NS
+
+        def shape(value, role='', name='text'):
+            ph = f'<p:ph type="{role}"/>' if role else ''
+            return (f'<p:sp><p:nvSpPr><p:cNvPr name="{name}"/><p:nvPr>{ph}</p:nvPr></p:nvSpPr>'
+                    f'<p:txBody><a:p><a:r><a:t>{value}</a:t></a:r></a:p></p:txBody></p:sp>')
+
+        slides = [('旧页名', shape('正文') + shape('新题', 'title')),
+                  ('两行标题', shape('两行') + shape('标题')),
+                  ('', shape('原生标题', name='title')),
+                  ('只有元数据', shape('正文不能作标题')),
+                  ('', shape('标题甲', 'title') + shape('标题乙', 'ctrTitle'))]
+        path = self.repo / 'order.pptx'
+        with zipfile.ZipFile(path, 'w') as z:
+            ids, links = [], []
+            for i, (name, content) in enumerate(slides, 1):
+                num = len(slides) + 1 - i
+                ids.append(f'<p:sldId id="{255+i}" r:id="s{i}"/>')
+                links.append(f'<Relationship Id="s{i}" Type="{NS["r"]}/slide" Target="slides/slide{num}.xml"/>')
+                z.writestr(f'ppt/slides/slide{num}.xml',
+                           f'<p:sld xmlns:p="{NS["p"]}" xmlns:a="{NS["a"]}" show="{int(i!=2)}">'
+                           f'<p:cSld name="{name}"><p:spTree>{content}</p:spTree></p:cSld></p:sld>')
+            z.writestr('ppt/presentation.xml', f'<p:presentation xmlns:p="{NS["p"]}" xmlns:r="{NS["r"]}">'
+                       f'<p:sldIdLst>{"".join(ids)}</p:sldIdLst><p:sectionLst><p:section name="开场">'
+                       '<p:sldIdLst><p:sldId id="256"/></p:sldIdLst></p:section></p:sectionLst></p:presentation>')
+            z.writestr('ppt/_rels/presentation.xml.rels', f'<Relationships>{"".join(links)}</Relationships>')
+        before = render.file_hash(path)
+        cmd = [sys.executable, pd.__file__, 'title-outline', '--pptx', str(path)]
+        result = json.loads(subprocess.check_output(cmd, text=True, cwd=self.repo))
+        self.assertEqual(before, result['source_sha256'])
+        self.assertEqual(before, render.file_hash(path))
+        rows = result['slides']
+        self.assertEqual([r['page'] for r in rows], [1, 2, 3, 4, 5])
+        self.assertEqual([r['title'] for r in rows], ['新题', '两行标题', '原生标题', None, None])
+        self.assertEqual([r['basis'] for r in rows], ['placeholder', 'name_and_text', 'named_shape',
+                                                      'unresolved', 'ambiguous'])
+        self.assertTrue(rows[1]['hidden'])
+        self.assertFalse(rows[0]['hidden'])
+        self.assertEqual(rows[0]['section'], '开场')
+        self.assertNotIn('正文', str(result))
+
+    def test_title_outline_rejects_external_relationship(self):
+        import zipfile
+        from pptx_structure import NS
+        path = self.repo / 'external.pptx'
+        with zipfile.ZipFile(path, 'w') as z:
+            z.writestr('ppt/presentation.xml', f'<p:presentation xmlns:p="{NS["p"]}" xmlns:r="{NS["r"]}">'
+                       '<p:sldIdLst><p:sldId r:id="r"/></p:sldIdLst></p:presentation>')
+            z.writestr('ppt/_rels/presentation.xml.rels',
+                       f'<Relationships><Relationship Id="r" Type="{NS["r"]}/slide" '
+                       'TargetMode="External" Target="https://example.invalid/"/></Relationships>')
+        with self.assertRaisesRegex(ps.StateError, 'relationship'):
+            pd.title_outline(path)
+
     def rev(self):
         return self.store.read()['session']['revision_id']
 
@@ -369,6 +426,29 @@ class DeliveryTests(unittest.TestCase):
 
 
 class RealDeliveryTests(unittest.TestCase):
+    def test_compare_retained_pages_reports_changed_positions_and_invalid_mappings(self):
+        import fitz
+
+        with tempfile.TemporaryDirectory() as folder:
+            old, new = (Path(folder) / name for name in ('before.pdf', 'after.pdf'))
+            for path, labels in [(old, 'ABCD'), (new, 'XACYE')]:
+                with fitz.open() as doc:
+                    for label in labels:
+                        doc.new_page(width=160, height=90).insert_text((12, 25), label)
+                    doc.save(path)
+            result = pd.compare_previews(old, new, inserted=[4, 1], removed=[2])
+            self.assertEqual(result['changed'], [{'before': 4, 'after': 5}])
+            self.assertEqual(result['status'], 'different')
+            self.assertEqual(result['compared'], 3)
+            self.assertEqual(pd.compare_previews(new, old, removed=[1, 4, 5],
+                                                 inserted=[2, 4])['status'], 'matched')
+            for positions in ([], [0], [6], [1, 1]):
+                with self.subTest(positions=positions), self.assertRaises(ps.StateError):
+                    pd.compare_previews(old, new, inserted=positions)
+            with self.assertRaises(ps.StateError):
+                pd.compare_previews(old, new, inserted=range(1, 6), removed=range(1, 5))
+            self.assertEqual(set(Path(folder).iterdir()), {old, new})
+
     def test_real_three_page_export_and_text_citation_derivative(self):
         from PIL import Image, ImageDraw
         with tempfile.TemporaryDirectory(prefix='presentation-delivery-real-') as temporary:

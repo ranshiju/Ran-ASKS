@@ -363,6 +363,8 @@ class StateTests(unittest.TestCase):
         plan = ps.example_plan()
         generic = self.store.prepare('s1', 'content')['context']
         self.assertNotIn('presentation_kind', generic)
+        self.assertNotIn('academic_outline', generic)
+        self.assertNotIn('purpose', generic)
         self.assertNotIn('lesson', generic)
         for usage, section, task in [
             ('teaching', '教学课件的叙事、知识密度与版式', '比较 MixT 运算量和答题表现，再预测多换一块的结果'),
@@ -377,11 +379,53 @@ class StateTests(unittest.TestCase):
             for kind in ('content', 'design'):
                 job = self.store.prepare('s1', kind)
                 self.assertEqual(job['context']['presentation_kind'], usage)
+                self.assertEqual('academic_outline' in job['context'], usage == 'academic')
+                self.assertEqual(job['context'].get('purpose'), plan['purpose'] if usage == 'academic' else None)
                 self.assertEqual('lesson' in job['context'], usage == 'teaching')
                 self.assertEqual(job['context']['nearby_slides'][0]['task'], task)
                 self.assertEqual(job['protocol']['purpose_guidance']['section'], section)
         with self.assertRaises(ps.StateError):
             self.apply('set-plan', None, dict(plan, presentation_kind='unknown'))
+
+    def test_academic_outline_tracks_current_titles_in_revision_order(self):
+        plan = dict(ps.example_plan(), presentation_kind='academic', purpose='解释低秩近似的取舍')
+        plan['slides']['s3']['task'] = '说明精度取决于保留的分量'
+        plan['slides']['s1']['task'] = '计算存储代价'
+        plan['slides']['s2']['task'] = '用图像展示细节损失'
+        self.apply('set-plan', None, plan)
+        self.apply('reorder', None, {'slide_order': ['s3', 's1', 's2']})
+        self.apply('set-content', 's3', content('s3', '如何选择键维数？'))
+        draft = self.store.prepare('s3', 'content')['context']
+        self.assertEqual(draft['purpose'], plan['purpose'])
+        self.assertNotIn('s2', [row['slide_id'] for row in draft['nearby_slides']])
+        self.assertEqual(draft['academic_outline'], [
+            {'slide_id': 's3', 'task': '说明精度取决于保留的分量', 'title': '如何选择键维数？'},
+            {'slide_id': 's1', 'task': '计算存储代价', 'title': None},
+            {'slide_id': 's2', 'task': '用图像展示细节损失', 'title': None},
+        ])
+        self.apply('set-content', 's3', content('s3', '键维数与截断误差的关系'))
+        self.apply('set-content', 's1', content('s1', '矩阵乘积态的存储量'))
+        self.apply('approve-content', payload=approval(self.store, 's1', 'content'))
+        design = self.store.prepare('s1', 'design')['context']
+        self.assertEqual(design['purpose'], plan['purpose'])
+        self.assertEqual(design['academic_outline'], [
+            {'slide_id': 's3', 'task': '说明精度取决于保留的分量', 'title': '键维数与截断误差的关系'},
+            {'slide_id': 's1', 'task': '计算存储代价', 'title': '矩阵乘积态的存储量'},
+            {'slide_id': 's2', 'task': '用图像展示细节损失', 'title': None},
+        ])
+
+    def test_academic_reuse_keeps_actual_title_separate_from_new_task(self):
+        plan = dict(ps.example_plan(), presentation_kind='academic', purpose='介绍标度律')
+        self.apply('set-plan', None, plan)
+        self.apply('set-content', 's1', content('s1', '稠密模型的标度律'))
+        plan['purpose'] = '评估模型压缩效果'
+        plan['slides']['s1']['task'] = '为压缩模型的损失建立比较基准'
+        self.apply('set-plan', None, plan)
+        context = self.store.prepare('s1', 'content')['context']
+        self.assertEqual(context['purpose'], plan['purpose'])
+        self.assertEqual(context['academic_outline'][0], {
+            'slide_id': 's1', 'task': '为压缩模型的损失建立比较基准', 'title': '稠密模型的标度律',
+        })
 
     def test_lesson_follows_revision_order_and_distinguishes_drafts_from_plans(self):
         plan = dict(ps.example_plan(), presentation_kind='teaching', purpose='从观测判断转向')
@@ -412,8 +456,101 @@ class StateTests(unittest.TestCase):
         self.assertNotIn('Synthetic fixture only', json.dumps(job['context']))
         for sid, absent in [('s3', 'previous_content'), ('s2', 'next_content')]:
             self.assertNotIn(absent, [i['name'] for i in self.store.prepare(sid, 'content')['inputs']])
-        self.apply('set-plan', None, dict(plan, presentation_kind='academic'))
+        self.apply('set-plan', None, ps.example_plan())
         self.assertEqual([i['name'] for i in self.store.prepare('s1', 'content')['inputs']], ['committed_plan'])
+
+    def test_academic_transition_inputs_follow_revision_and_omit_missing_neighbors(self):
+        self.apply('set-plan', None, dict(ps.example_plan(), presentation_kind='academic'))
+        self.apply('reorder', None, {'slide_order': ['s3', 's1', 's2']})
+        self.apply('set-content', 's3', content('s3', '从类原型出发'))
+        job = self.store.prepare('s1', 'content')
+        self.assertEqual([i['name'] for i in job['inputs']], ['committed_plan', 'previous_content'])
+        old = self.repo / job['inputs'][1]['path']
+        self.apply('set-content', 's3', content('s3', '用同类样本构造原型'))
+        self.apply('set-content', 's2', content('s2', '用条件概率补全图像'))
+        self.apply('set-content', 's1', content('s1', '从原型到概率分布'))
+        self.apply('approve-content', payload=approval(self.store, 's1', 'content'))
+        job = self.store.prepare('s1', 'design')
+        paths = {i['name']: self.repo / i['path'] for i in job['inputs']}
+        self.assertEqual(ps.load_json(old)['title'], '从类原型出发')
+        self.assertEqual(ps.load_json(paths['previous_content'])['title'], '用同类样本构造原型')
+        self.assertEqual(ps.load_json(paths['next_content'])['slide_id'], 's2')
+        self.assertTrue(all(self.store.read()['session']['revision_id'] in path.parts for path in paths.values()))
+        self.assertNotIn('Synthetic fixture only', str(job['context']))
+        self.assertNotIn('lesson', job['context'])
+        for sid, absent in [('s3', 'previous_content'), ('s2', 'next_content')]:
+            self.assertNotIn(absent, [i['name'] for i in self.store.prepare(sid, 'content')['inputs']])
+
+    def test_teaching_focus_links_the_task_to_terminology_and_design(self):
+        plan = dict(ps.example_plan(), presentation_kind='teaching')
+        label = '上下文学习（In-Context Learning，ICL）'
+        focus = {'takeaway': '使用示例时模型参数保持固定。',
+                 'terms': {label: '根据本次示例推断标签规则。', '提示词工程': '设计并检验提示。'}}
+        plan['slides']['s1'].update(task='交换示例中的标签', teaching_focus=focus)
+        plan['slides']['s3']['teaching_focus'] = {'takeaway': '检验工具输出。', 'terms': {}}
+        self.apply('set-plan', None, plan)
+        self.apply('reorder', None, {'slide_order': ['s3', 's1', 's2']})
+        for kind in ('content', 'design'):
+            job = self.store.prepare('s1', kind)
+            lesson = job['context']['lesson']
+            self.assertEqual(lesson['focus'], focus)
+            first, current, last = lesson['outline']
+            self.assertEqual(first['term_labels'], [])
+            self.assertEqual(current['takeaway'], focus['takeaway'])
+            self.assertCountEqual(current['term_labels'], focus['terms'])
+            self.assertNotIn('takeaway', last)
+            self.assertEqual(current['title'], None if kind == 'content' else '从示例推断规则')
+            if kind == 'content':
+                self.apply('set-content', payload=content(title='从示例推断规则'))
+                self.apply('approve-content', payload=approval(self.store, 's1', 'content'))
+        other = self.store.prepare('s2', 'content')['context']['lesson']
+        self.assertNotIn('focus', other)
+        self.assertNotIn(focus['terms'][label], json.dumps(other, ensure_ascii=False))
+        focus['terms'][label] = '依据当前提示调整预测，权重保持固定。'
+        self.apply('set-plan', None, plan)
+        self.assertNotIn('content', self.store.read()['session']['approval_records']['s1'])
+
+    def test_title_focus_survives_reorder_without_prefilling_or_grading_titles(self):
+        plan = dict(ps.example_plan(), presentation_kind='teaching')
+        concept = {'title_focus': '工具调用能力与智能体决策',
+                   'takeaway': '根据读表结果决定画图还是追问。', 'terms': {'工具调用': '请求程序读表。'}}
+        question = {'title_focus': '正确率提高，原来答对的题还都对吗？',
+                    'takeaway': '总分不能还原逐题变化。', 'terms': {}}
+        plan['slides']['s1']['teaching_focus'] = concept
+        plan['slides']['s2']['teaching_focus'] = question
+        self.apply('set-plan', None, plan)
+        self.apply('reorder', None, {'slide_order': ['s2', 's1', 's3']})
+        lesson = self.store.prepare('s1', 'content')['context']['lesson']
+        self.assertEqual(lesson['focus'], concept)
+        self.assertEqual([row.get('title_focus') for row in lesson['outline']],
+                         [question['title_focus'], concept['title_focus'], None])
+        self.assertIsNone(lesson['outline'][1]['title'])
+        self.apply('set-content', payload=content(title='读表之后做什么？'))
+        self.apply('approve-content', payload=approval(self.store, 's1', 'content'))
+        current = self.store.prepare('s1', 'design')['context']['lesson']['outline'][1]
+        self.assertEqual(current['title'], '读表之后做什么？')
+        self.assertEqual(current['title_focus'], concept['title_focus'])
+        concept['title_focus'] = '根据工具返回值选择行动'
+        self.apply('set-plan', None, plan)
+        self.assertNotIn('content', self.store.read()['session']['approval_records']['s1'])
+
+    def test_teaching_focus_is_optional_bounded_and_teaching_only(self):
+        plan = ps.example_plan()
+        good = {'takeaway': '识别证据来源', 'terms': {}}
+        for usage in (None, 'academic', 'teaching'):
+            if usage:
+                plan['presentation_kind'] = usage
+            plan['slides']['s1'].pop('teaching_focus', None)
+            ps.validate_plan(plan)
+            for value in ([good] if usage != 'teaching' else [
+                    None, {}, dict(good, takeaway=' '), dict(good, terms=[]),
+                    dict(good, title_focus=' '), dict(good, title_focus='a' * 161),
+                    dict(good, title_focus=[]), dict(good, title_focus=None),
+                    dict(good, terms={'': '含义'}), dict(good, terms={'术语': ' '}),
+                    dict(good, takeaway='a' * 301), dict(good, unknown='x')]):
+                plan['slides']['s1']['teaching_focus'] = value
+                with self.subTest(usage=usage, value=value), self.assertRaises(ps.StateError):
+                    ps.validate_plan(plan)
 
     def test_prepare_context_follows_committed_order(self):
         self.apply('reorder', None, {'slide_order': ['s3', 's1', 's2']})

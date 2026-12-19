@@ -141,7 +141,30 @@ def test_recursive_plan_execution_and_paper_selection_agree():
             assert ingest_paper.inbox_pdf_paths() == [inbox / "a/shared.pdf", inbox / "b/deeper/shared.pdf"]
 
 
+def test_committee_minutes_from_docx_body_and_conflicting_titles():
+    from zipfile import ZipFile
+    import ingest_inbox
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "第5期.docx"
+        with ZipFile(path, "w") as doc:
+            doc.writestr("word/document.xml", """<w:document xmlns:w="urn:word"><w:body>
+                <w:p><w:r><w:t>物理系第十二届学术</w:t><w:t>（学位）委员会</w:t></w:r></w:p>
+                <w:p><w:r><w:t>第5次会议纪要</w:t></w:r></w:p></w:body></w:document>""")
+        plan = module.classify(path)
+        assert plan["subproject"] == "admin" and not plan["requires_review"]
+        assert plan["source_kind"] == "ordinary"
+        assert module.document_route(path, ingest_inbox.classify_file_details(path)) == ("admin", None)
+        path = path.rename(path.with_name("课程教学大纲.docx"))
+        assert module.classify(path)["requires_review"] and module.classify(path)["subproject"] is None
+        path.write_bytes(b"invalid docx")
+        assert module.read_document_preview(path) == ""
+        path = path.with_name("院务会会议速记.md")
+        path.write_text("会议转写 主持人发言 书记讲话", encoding="utf-8")
+        assert module.classify(path)["source_kind"] == "meeting"
+
+
 def main():
+    test_committee_minutes_from_docx_body_and_conflicting_titles()
     test_pdf_plan_matches_dispatch_and_skips_mixed_batch()
     test_recursive_plan_execution_and_paper_selection_agree()
     test_one_pdf_is_create_not_batch()

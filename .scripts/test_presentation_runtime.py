@@ -31,6 +31,7 @@ class CapabilityTests(unittest.TestCase):
         for text in ("当前阶段：1B", "presentation_runtime.py doctor", "presentation_runtime.py smoke",
                      "视觉工作交给独立", "私有来源的敏感性", "presentation_state.py", "整套 PPTX 最终组装",
                      "## 第一页（标题页）制作流程", "## 单篇论文制作方式选择",
+                     "teaching_focus", "title_focus", "双线汇合图", "compare-previews", "专业术语", "兴趣点", "连读标题", "视觉主次", "缩小实际预览",
                      "**全自动**", "**先讨论思路，然后一键生成**", "**先讨论思路，然后逐页生成**",
                      "--mode auto|discuss-auto", "选择逐页模式后，一步一页"):
             self.assertIn(text, result.stdout)
@@ -50,6 +51,29 @@ class CapabilityTests(unittest.TestCase):
                      ("--capability", "presentation", "--capability-profile", "template"),
                      ("--task", "research", "--capability", "presentation", "--capability-profile", "create")):
             self.assertNotEqual(route(*args).returncode, 0)
+
+    def test_academic_title_guidance_reaches_the_creator(self):
+        result = route("--capability", "presentation", "--capability-profile", "create")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        start = result.stdout.index("### 学术报告页标题直接点明核心内容")
+        guidance = result.stdout[start:result.stdout.index("\n### ", start)]
+        for rule in ("新建、复用和修订", "标题不用设问句", "含蓄引导", "概念页", "方法页",
+                     "结果页", "证据支持", "按实际页序", "书签", "必要时在标题中点明讲述目的",
+                     "连续举例", "引入方法", "跨章节过渡", "建立比较基准", "原题已交代作用时保留",
+                     "复用、插页或换序"):
+            self.assertIn(rule, guidance)
+        self.assertNotIn("标题用简短主题、问题或结论", result.stdout)
+
+    def test_talk_continuity_reaches_creation_route(self):
+        result = route("--capability", "presentation", "--capability-profile", "create")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        start = result.stdout.index("### 让标题连成论证，让结尾回应开场")
+        guidance = result.stdout[start:result.stdout.index("\n### ", start)]
+        for phrase in ("只读标题", "段与段的交界", "过渡以补足缺失的一步为限", "章节小结与全场总结",
+                       "回扣开场", "previous_content", "next_content", "title-outline --pptx"):
+            self.assertIn(phrase, guidance)
+        self.assertIn("保留文献原图", result.stdout)
+        self.assertIn("能复算关键例子", result.stdout)
 
     def test_literature_resumption_is_delivered_only_with_creation_guidance(self):
         # Exercise the real route/Markdown section selection: keeping a rule in

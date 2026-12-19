@@ -37,39 +37,13 @@ import bibliography_update
 from datetime import datetime
 from pathlib import Path
 
-ACADEMIC_EDITORIAL_MARKERS = (
-    "专题导言", "特邀编辑", "本期专题", "编者按", "guest editorial", "guest editor",
-)
-ACADEMIC_CONFERENCE_NAME_RE = re.compile(
-    r"会议|研讨会|论坛|年会|conference|workshop|symposium", re.I,
-)
-ACADEMIC_CONFERENCE_RECORD_MARKERS = (
-    "信息整理", "会议信息", "会议记录", "会议总结", "会议议程", "会议通知",
-    "会议安排", "参会信息", "资料汇总", "日程安排", "会务", "meeting record",
-    "conference notes",
-)
-
-MEETING_TXT_PATTERNS = (
-    ("meeting", r"会议"), ("attendee", r"参会"), ("minutes", r"纪要"),
-    ("assistant", r"元宝会议助手|腾讯会议|飞书"),
-    ("timestamp", r"\(\d{2}:\d{2}\)"), ("report", r"汇报"),
-    ("discussion", r"讨论"),
-)
-
-MEETING_TRANSCRIPT_NAME_RE = re.compile(r"会议|部署会|工作会|座谈会|研讨会|交流会")
-TRANSCRIPT_NAME_RE = re.compile(r"速记|逐字稿|转写")
-MEETING_TRANSCRIPT_BODY_PATTERNS = (
-    ("body_transcript", r"速记|逐字稿|会议转写"),
-    ("body_meeting", r"会议|参会|主持"),
-    ("body_speaker", r"校长讲话|书记讲话|院长讲话|主任讲话|\b发言\b|汇报"),
-)
-
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 import ingest_common as ic
 import agent_task
 import inbox_state
 import inbox_plan
+from inbox_plan import classify_academic_document, read_document_preview
 import ingest_user_assertions
 import source_fingerprints as sf
 import trash_util
@@ -82,92 +56,8 @@ def call_json(*args, **kwargs):
     return api_call_json(*args, **kwargs)
 
 
-def _matched_markers(text: str, patterns: tuple[tuple[str, str], ...]) -> list[str]:
-    return [name for name, pattern in patterns if re.search(pattern, text, re.IGNORECASE)]
-
-
-def read_document_preview(path: Path, max_chars: int = 8000) -> str:
-    """Read enough local document text to classify its source kind without an API call."""
-    suffix = path.suffix.lower()
-    try:
-        if suffix in {".txt", ".md"}:
-            return path.read_text(encoding="utf-8")[:max_chars]
-        if suffix in {".docx", ".doc"}:
-            result = subprocess.run(
-                ["textutil", "-convert", "txt", "-stdout", str(path)],
-                capture_output=True, text=True, timeout=30,
-            )
-            return result.stdout[:max_chars] if result.returncode == 0 else ""
-        if suffix == ".pptx":
-            result = subprocess.run(
-                ["pandoc", "-t", "plain", str(path)],
-                capture_output=True, text=True, timeout=30,
-            )
-            return result.stdout[:max_chars] if result.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError, UnicodeError):
-        pass
-    return ""
-
-
-def meeting_transcript_markers(path: Path, text: str) -> list[str]:
-    """Return only strong, auditable transcript markers."""
-    name = path.stem
-    markers = _matched_markers(text, MEETING_TRANSCRIPT_BODY_PATTERNS)
-    name_meeting = bool(MEETING_TRANSCRIPT_NAME_RE.search(name))
-    name_transcript = bool(TRANSCRIPT_NAME_RE.search(name))
-    if name_meeting:
-        markers.append("filename_meeting")
-    if name_transcript:
-        markers.append("filename_transcript")
-    strong = (
-        name_meeting and name_transcript
-        or name_transcript and "body_meeting" in markers
-        or {"body_transcript", "body_meeting", "body_speaker"} <= set(markers)
-    )
-    return list(dict.fromkeys(markers)) if strong else []
-
-
 def classify_file_details(path: Path) -> dict:
-    """返回程序类型、得分、命中标记及是否需要 API 裁决。"""
-    suffix = path.suffix.lower()
-    if suffix == ".pdf":
-        return inbox_plan.classify_pdf(path)
-    if suffix == ".txt":
-        try:
-            text = path.read_text(encoding="utf-8")[:8000]
-        except (OSError, UnicodeError):
-            text = ""
-        markers = _matched_markers(text, MEETING_TXT_PATTERNS)
-        score = len(markers)
-        return {
-            "file_type": "meeting" if score >= 2 else "document",
-            "score": score,
-            "threshold": 2,
-            "markers": markers,
-            "confidence": "low" if score in {1, 2} else "high",
-            "needs_api_review": bool(text) and score in {1, 2},
-            "review_text": text,
-            "source_kind": "meeting" if score >= 2 else "ordinary",
-        }
-    if suffix in {".docx", ".doc", ".pptx", ".md"}:
-        text = read_document_preview(path)
-        transcript_markers = meeting_transcript_markers(path, text)
-        if transcript_markers:
-            return {
-                "file_type": "document",
-                "score": len(transcript_markers),
-                "threshold": 2,
-                "markers": transcript_markers,
-                "confidence": "high",
-                "needs_api_review": False,
-                "review_text": text,
-                "source_kind": "meeting",
-            }
-    return {
-        "file_type": "document", "score": None, "threshold": None,
-        "markers": [f"extension:{suffix or 'none'}"], "confidence": "high",
-        "needs_api_review": False, "review_text": "", "source_kind": "ordinary",
-    }
+    return inbox_plan.classify_source(path, preview_reader=read_document_preview)
 
 
 def is_academic_pdf(path: Path) -> bool:
@@ -290,7 +180,11 @@ def _classification_task(pending: list[dict], args, issues: list | None = None) 
         "schema": "inbox-classification-input-v1",
         "items": pending,
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    rerun = ["python3", ".scripts/ingest_inbox.py", "--run", "--subproject", args.subproject]
+    rerun = ["python3", ".scripts/ingest_inbox.py", "--run"]
+    if args.subproject:
+        rerun.extend(["--subproject", args.subproject])
+    for path, domain in getattr(args, "subproject_for", []):
+        rerun.extend(["--subproject-for", path, domain])
     if args.file:
         rerun.extend(["--file", args.file])
     if getattr(args, "ocr_result", None):
@@ -381,36 +275,6 @@ def _normalized_evidence_text(value: str) -> str:
     return " ".join(normalized.split())
 
 
-def classify_academic_document(path: Path) -> str | None:
-    """只用强信号自动识别 academic 非论文文档；不确定时要求人工分类。"""
-    text = path.stem
-    suffix = path.suffix.lower()
-    if suffix == ".pdf":
-        from long_document_plan import pdf_profile
-        if pdf_profile(path).get("book_structure"):
-            return "academic-reference"
-        text += "\n" + inbox_plan.read_pdf_text(path, max_pages=3)
-    elif suffix in {".txt", ".md"}:
-        try:
-            text += "\n" + path.read_text(encoding="utf-8")[:20000]
-        except (OSError, UnicodeError):
-            pass
-    lowered = text.lower()
-    if any(marker in lowered for marker in ACADEMIC_EDITORIAL_MARKERS):
-        return "editorial"
-    if re.search(r"\beditorial\b", lowered):
-        return "editorial"
-    conference_title = path.stem
-    heading = re.search(r"^#\s+(.+)$", text, re.M)
-    if heading:
-        conference_title += "\n" + heading.group(1)
-    conference_title = conference_title.lower()
-    if (ACADEMIC_CONFERENCE_NAME_RE.search(conference_title)
-            and any(marker in conference_title for marker in ACADEMIC_CONFERENCE_RECORD_MARKERS)):
-        return "conference-summary"
-    return None
-
-
 def dispatch_command(file_type: str, rel_path: str, subproject: str,
                      document_type: str | None = None,
                      source_kind: str = "ordinary", *, ocr_result: str | None = None,
@@ -493,9 +357,9 @@ def _resume_tool_args(state: dict, *, ocr_result: str | None = None,
     return tool, args
 
 
-def scan_inbox() -> list[Path]:
+def scan_inbox(*, directories: list[Path] | None = None) -> list[Path]:
     """扫描 inbox/，仅在 facts-pending.md 含事实条目时纳入处理。"""
-    sources, _ = inbox_plan.discover_sources(INBOX, REPO)
+    sources, _ = inbox_plan.discover_sources(INBOX, REPO, directories=directories)
     return [p for p in sources
             if p != INBOX / "facts-pending.md" or inbox_plan.fact_entries(p)]
 
@@ -606,6 +470,20 @@ def _extract_last_json(stdout: str) -> dict:
     return {} if saw_status else fallback
 
 
+def _meeting_identity(stem: str) -> dict[str, str]:
+    """Recognize explicit dates and session numbers without interpreting version numbers."""
+    result = {}
+    matched = re.search(r"(?<!\d)((?:19|20)\d{2})[-_.年 ]?(\d{1,2})[-_.月 ]?(\d{1,2})日?(?!\d)", stem)
+    if matched:
+        try:
+            result["date"] = datetime(*map(int, matched.groups())).date().isoformat()
+        except ValueError:
+            pass
+    for number, unit in re.findall(r"第\s*([0-9零一二三四五六七八九十百〇两]+)\s*([届次期场])", stem):
+        result[unit] = number.lstrip("0") or "0"
+    return result
+
+
 def _relation_hints(classified):
     """分析分类后的文件列表，输出可能的版本/补充关系提示。
 
@@ -625,8 +503,13 @@ def _relation_hints(classified):
             continue
         for i, (f_a, _, rel_a) in enumerate(items):
             name_a = f_a.stem.lower()
+            identity_a = _meeting_identity(name_a)
             for f_b, _, rel_b in items[i+1:]:
                 name_b = f_b.stem.lower()
+                if ftype == "meeting" or re.search(r"会议|纪要|例会|委员会|会议录|minutes|meeting", name_a + " " + name_b):
+                    identity_b = _meeting_identity(name_b)
+                    if any(identity_a[k] != identity_b[k] for k in identity_a.keys() & identity_b.keys()):
+                        continue
                 # 文件名相似度（共同词比例）
                 words_a = set(name_a.replace("_", " ").replace("-", " ").split())
                 words_b = set(name_b.replace("_", " ").replace("-", " ").split())
@@ -1147,6 +1030,7 @@ def cleanup_exact_duplicate(source: Path, match: dict) -> dict:
         _write_json_atomic(receipt_path, receipt)
         raise RuntimeError(f"精确重复清理失败: {exc}") from exc
     receipt["status"] = "trashed"
+    receipt["removed_directories"] = inbox_source_policy.prune_empty_directories(repo_root, source_path.parents)
     receipt["trashed_at"] = datetime.now().isoformat(timespec="seconds")
     _write_json_atomic(receipt_path, receipt)
     return {
@@ -1953,7 +1837,7 @@ def _compact_summary(report: dict, report_path: Path) -> dict:
     for item in report["files"]:
         compact = {"file": item.get("file"), "status": item.get("status", "unknown")}
         for key in (
-            "quality_status", "reason", "transaction_id", "retryable",
+            "quality_status", "reason", "transaction_id", "retryable", "subproject", "resume_command",
             "next_action", "resume_from", "failure_signature", "failure_domain", "bibliographic_worker",
             "relationship_worker", "semantic_repair_worker", "failure_disposition",
             "fact_entries", "write_to", "manifest_path", "apply_command", "cleanup",
@@ -1996,6 +1880,9 @@ def _compact_summary(report: dict, report_path: Path) -> dict:
         "files": files,
     }
     compact["artifact_refs"] = {"report": compact["report_path"]}
+    for key in ("removed_directories", "removed_metadata", "inbox_remaining"):
+        if report.get(key):
+            compact[key] = report[key]
     if report.get("maintenance"):
         compact["maintenance"] = compact_maintenance(report["maintenance"])
     return compact
@@ -2093,9 +1980,11 @@ def main():
     ap.add_argument("--reuse-parse", type=Path, help="source-first: 同原件 PDF+Markdown 解析目录")
     ap.add_argument("--refresh-parse", action="store_true")
     ap.add_argument("--allow-paddleocr", action="store_true")
-    ap.add_argument("--subproject", default="academic",
+    ap.add_argument("--subproject",
                     choices=["academic", "admin", "teaching", "business"],
-                    help="meeting/document 的存储域（默认 academic）")
+                    help="显式指定会议和文档的存储域，缺省逐项判断")
+    ap.add_argument("--subproject-for", nargs=2, action="append", default=[],
+                    metavar=("inbox/PATH", "DOMAIN"), help="整箱指定单项域，可重复使用")
     ap.add_argument("--as-document", action="append", nargs="?", const="", default=[],
                     metavar="inbox/PDF", help="单文件按非学术域文档接收。批次中可重复指定要覆盖的 PDF 路径")
     ap.add_argument("--document-type",
@@ -2111,7 +2000,16 @@ def main():
     ap.add_argument("--reconcile-maintenance-report", type=Path,
                     help="修复指定历史摄入报告的维护关联并重放已有裁决（不重摄入）")
     args = ap.parse_args()
+    per_file = {}
+    if args.subproject_for and (args.profile != "legacy" or args.resume or args.download or args.file
+                                or args.stdin or args.import_file or args.reconcile_maintenance_report):
+        ap.error("--subproject-for 仅用于普通整箱扫描")
+    for path, domain in args.subproject_for:
+        if domain not in inbox_plan.SUBPROJECTS or path in per_file:
+            ap.error("--subproject-for 需要唯一的 inbox 路径和有效公共域")
+        per_file[path] = domain
     if args.profile == "source-first":
+        args.subproject = args.subproject or "academic"
         try:
             result = run_source_profile(args)
         except Exception as exc:
@@ -2190,14 +2088,15 @@ def main():
     single_document = args.as_document == [""]
     batch_documents = set(args.as_document) if not single_document else set()
     if batch_documents and ("" in batch_documents or args.file or args.import_file or args.stdin or args.download
-                            or args.subproject == "academic"):
+                            or any(per_file.get(path, args.subproject) in (None, "academic")
+                                   for path in batch_documents)):
         ap.error("带路径的 --as-document 仅用于非学术域的整批扫描")
     if single_document:
         selected_pdf = args.file or args.import_file or ""
-        if (args.subproject == "academic" or not selected_pdf or Path(selected_pdf).suffix.lower() != ".pdf"
+        if (args.subproject in (None, "academic") or not selected_pdf or Path(selected_pdf).suffix.lower() != ".pdf"
                 or args.download or args.stdin or (args.import_name and Path(args.import_name).suffix.lower() != ".pdf")):
             ap.error("--as-document 仅用于 --file/--import-file 指定的单个非学术域 PDF")
-    if args.document_type and (args.subproject != "academic" or not (args.file or args.import_file or args.stdin)):
+    if args.document_type and (args.subproject not in (None, "academic") or not (args.file or args.import_file or args.stdin)):
         ap.error("--document-type 仅用于单文件 academic 文档")
     if args.run:
         print(f"ingest backend={backend}", file=sys.stderr, flush=True)
@@ -2216,6 +2115,7 @@ def main():
 
     # 下载模式
     intake_receipt = None
+    scanned_directories = None
     if args.download:
         files = download_pdfs(args.download, verbose=not args.run)
         if not files:
@@ -2245,8 +2145,14 @@ def main():
                              ensure_ascii=False))
             raise SystemExit(1)
     else:
-        files = scan_inbox()
+        scanned_directories = [] if args.run else None
+        files = scan_inbox(directories=scanned_directories)
 
+    if per_file:
+        eligible = {f.relative_to(REPO).as_posix() for f in files if f != INBOX / "facts-pending.md"
+                    and f.suffix.lower() in inbox_plan.DOCUMENT_SUFFIXES | inbox_plan.MEETING_SUFFIXES | inbox_plan.PAPER_SUFFIXES}
+        if missing := per_file.keys() - eligible:
+            ap.error("--subproject-for 路径须为本批可分发文件：" + ", ".join(sorted(missing)))
     if batch_documents:
         available = {f.relative_to(REPO).as_posix() for f in files if f.suffix.lower() == ".pdf"}
         missing = batch_documents - available
@@ -2254,9 +2160,11 @@ def main():
             ap.error("--as-document 路径须是本批发现的 PDF：" + ", ".join(sorted(missing)))
     if not files:
         if args.run:
-            print(json.dumps(inbox_state.batch_output_payload(
-                items=[], status="completed", phase="commit",
-            ), ensure_ascii=False, separators=(",", ":")))
+            result = inbox_state.batch_output_payload(items=[], status="completed", phase="commit")
+            if scanned_directories is not None:
+                result.update(inbox_source_policy.cleanup_scanned_inbox(REPO, scanned_directories))
+                result["inbox_remaining"] = inbox_source_policy.remaining_summary(REPO, [])
+            print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
         else:
             print("inbox/ 无待摄入文件")
         return
@@ -2355,25 +2263,35 @@ def main():
                 classification_blocks[rel] = reason
             else:
                 ftype = resolved_type
-        document_type = None
-        if ftype == "document" and args.subproject == "academic":
-            document_type = args.document_type or classify_academic_document(f)
+        requested = per_file.get(rel, args.subproject)
+        if ftype == "paper":
+            if rel in per_file and requested != "academic":
+                ap.error(f"{rel} 已分类为论文，非论文 PDF 请同时指定 --as-document {rel}")
+            domain, document_type = "academic", None
+            origin = "paper"
+        else:
+            domain, document_type = inbox_plan.document_route(
+                f, decision, domain=requested, document_type=args.document_type)
+            origin = ("file" if rel in per_file else "explicit" if requested or args.document_type
+                      else "strong_signal" if domain else "unresolved")
+        classification_details[rel].update(subproject=domain, subproject_source=origin)
+        if ftype == "document" and domain == "academic":
             academic_document_types[rel] = document_type
             classification_details[rel]["document_type"] = document_type
             classification_details[rel]["document_type_source"] = (
-                "explicit" if args.document_type else "strong_signal"
+                "explicit" if args.document_type else "strong_signal" if document_type else "unresolved"
             )
         script = {"paper": "ingest_paper.py", "meeting": "ingest_meeting.py",
                   "document": "ingest_document.py"}[ftype]
         if not args.run:
             display_type = (f"document:{document_type}" if document_type else
-                            "classification_required" if ftype == "document" and args.subproject == "academic"
+                            "classification_required" if not domain or (ftype == "document" and domain == "academic")
                             else ftype)
             if decision.get("needs_api_review"):
                 display_type = f"{display_type}?({decision['score']}/{decision['threshold']})"
             if rel in fingerprint_matches:
                 display_type = "duplicate:sha256"
-            print(f"{rel.removeprefix('inbox/'):<40} {display_type:<24} {script:<20}")
+            print(f"{rel.removeprefix('inbox/'):<40} {display_type:<24} {script:<20} {domain or '待定'}")
         classified.append((f, ftype, rel))
 
     unused_classifications = sorted(set(supplied_classifications) - used_classifications)
@@ -2587,7 +2505,21 @@ def main():
                 })
                 continue
             document_type = academic_document_types.get(rel)
-            if ftype == "document" and args.subproject == "academic" and not document_type:
+            resume_state = resume_matches.get(rel)
+            domain = classification_details[rel]["subproject"]
+            if resume_state:
+                domain = resume_state.get("subproject") or domain
+                classification_details[rel].update(subproject=domain, subproject_source="transaction")
+            elif not domain:
+                results.append({
+                    "file": file_name, "type": ftype, "ok": False, "skipped": True,
+                    "status": "classification_required",
+                    "reason": "无法唯一确定所属域，请按文件指定 academic、admin、teaching 或 business。",
+                    "next_action": "rerun_with_subproject",
+                    "resume_command": f"python3 .scripts/ingest_inbox.py --run --file {shlex.quote(rel)} --subproject <domain>",
+                })
+                continue
+            if not resume_state and ftype == "document" and domain == "academic" and not document_type:
                 resume_command = (
                     "python3 .scripts/ingest_inbox.py --run "
                     f"--file {shlex.quote(rel)} --subproject academic "
@@ -2617,7 +2549,6 @@ def main():
                 })
                 continue
             source_kind = classification_details.get(rel, {}).get("source_kind", "ordinary")
-            resume_state = resume_matches.get(rel)
             runtime_ref = (f"temp/inbox-state/{resume_state['transaction_id']}.status.md"
                            if resume_state else "")
             print(f"ingest file={rel} phase=processing" +
@@ -2629,7 +2560,7 @@ def main():
                     tool_name, tool_args = _resume_tool_args(resume_state, **ocr_options)
                 else:
                     tool_name, tool_args = dsi_tool(
-                        ftype, rel, args.subproject, document_type=document_type,
+                        ftype, rel, domain, document_type=document_type,
                         source_kind=source_kind,
                         **ocr_options,
                     )
@@ -2651,7 +2582,7 @@ def main():
                         command.append("--allow-remote-ocr")
                 else:
                     command = dispatch_command(
-                        ftype, rel, args.subproject, document_type=document_type,
+                        ftype, rel, domain, document_type=document_type,
                         source_kind=source_kind,
                         **ocr_options,
                     )
@@ -2667,6 +2598,7 @@ def main():
                     "stderr": completed.stderr[-2000:],
                 })
             result_entry = _result_entry(file_name, ftype, parsed, content)
+            result_entry["subproject"] = domain
             if resume_state:
                 result_entry["resumed_transaction"] = resume_state["transaction_id"]
             print(f"ingest file={rel} status={result_entry.get('status', 'unknown')}" +
@@ -2723,6 +2655,10 @@ def main():
         "tool_outputs": tool_outputs,
         "maintenance": maintenance,
     }
+    if scanned_directories is not None and any(r.get("status") in {"completed", "duplicate_found"} for r in results):
+        report.update(inbox_source_policy.cleanup_scanned_inbox(REPO, scanned_directories))
+    if scanned_directories is not None:
+        report["inbox_remaining"] = inbox_source_policy.remaining_summary(REPO, results)
     publish_maintenance_report(report_path, report)
     compact = _compact_summary(report, report_path)
     print(json.dumps(_output_view(compact, args.output_view), ensure_ascii=False, separators=(",", ":")))

@@ -9,14 +9,14 @@ Explore recent ASKS creations and the capabilities behind them. Select a preview
 
 <table>
 <tr>
-<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><img src="gallery/works/llm-evolution-and-applications/cover.webp" width="280" alt="The Evolution and Applications of Large Language Models"></a></td>
+<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/ai-and-physics-research-paradigms/index.html"><img src="gallery/works/ai-and-physics-research-paradigms/cover.webp" width="280" alt="AI and New Paradigms in Physics Research"></a></td>
+<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-11-knowledge-units/index.html"><img src="gallery/works/asks-11-knowledge-units/cover.webp" width="280" alt="ASKS 11 · Building Knowledge Across Documents"></a></td>
 <td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><img src="gallery/works/mixt-academic-talk/cover.webp" width="280" alt="MixT: Tensor-Structured Compression for Efficient LLMs"></a></td>
-<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><img src="gallery/works/presentation-assets/cover.webp" width="280" alt="PPT Asset Library"></a></td>
 </tr>
 <tr>
-<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><strong>The Evolution and Applications of Large Language Models</strong></a><br><sub title="Date added">2026-12-14</sub></td>
+<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/ai-and-physics-research-paradigms/index.html"><strong>AI and New Paradigms in Physics Research</strong></a><br><sub title="Date added">2026-12-15</sub></td>
+<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-11-knowledge-units/index.html"><strong>ASKS 11 · Building Knowledge Across Documents</strong></a><br><sub title="Date added">2026-12-14</sub></td>
 <td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><strong>MixT: Tensor-Structured Compression for Efficient LLMs</strong></a><br><sub title="Date added">2026-11-22</sub></td>
-<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><strong>PPT Asset Library</strong></a><br><sub title="Date added">2026-11-14</sub></td>
 </tr>
 </table>
 
@@ -68,7 +68,20 @@ be approximate; factual answers return to version-bound source evidence.
 These surfaces guide later work while factual use returns to source-addressed
 evidence.*
 
-## What's new in v0.32.0
+## What's new in v0.33.0
+
+A single inbox can hold course materials, meeting minutes and papers. Review
+the scan plan and use `--subproject-for inbox/course/notes.md teaching` to
+assign one file. The [inbox report](operations/INBOX.md) lists remaining
+items and explains why they were kept.
+
+Read a deck's titles in order before presenting. After inserting slides,
+compare the original pages with the revised deck using the
+[presentation tools](operations/PRESENTATION.md). The Gallery now includes
+[AI and Physics Research](https://ranshiju.github.io/Ran-ASKS/works/ai-and-physics-research-paradigms/index.html)
+and [Building Knowledge Across Documents](https://ranshiju.github.io/Ran-ASKS/works/asks-11-knowledge-units/index.html).
+
+### Working with nested folders and teaching slides
 
 **Before your first inbox run after upgrading, review the scan plan.** ASKS now
 looks inside subfolders. Move backups you want to keep out of the queue outside
@@ -91,7 +104,7 @@ For [teaching slides](operations/PRESENTATION.md), each slide task includes
 the lesson outline, progress, time budget and nearby material. See how a
 student moves from predicting words to evaluating experimental evidence in
 [The Evolution and Applications of Large Language Models](https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html),
-a 14-slide Chinese lesson with speaker notes and a PDF.
+a 17-slide Chinese lesson with speaker notes and a PDF.
 
 ### Earlier highlights from v0.30.0
 
@@ -448,7 +461,7 @@ second ingestion path. Use `python3 .scripts/wg.py ingest <path> --keep-source
 Choose the appropriate domain instead of `academic` when needed. File originals
 are retained, even inside inbox; only the managed staging copy is eligible for
 cleanup. Pasted text is preserved without summarizing or normalizing its bytes.
-Ordinary inbox cleanup remains unchanged.
+For ordinary inbox runs, check the final report for retained and pending files.
 
 Native `.pptx` ingestion preserves slide order, tables, notes, and object
 positions in a readable companion. Before semantic generation, the host reviews

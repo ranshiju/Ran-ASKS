@@ -28,7 +28,7 @@ python3 .scripts/comic_generation.py models
 ```text
 COMIC_IMAGE_API_BASE=${LLM_API_BASE}
 COMIC_IMAGE_API_KEY=${LLM_API_KEY}
-COMIC_IMAGE_MODEL=Doubao-Seedream-4.5
+COMIC_IMAGE_MODEL=GLM-CogView3-Flash
 COMIC_IMAGE_ENDPOINT=/v1/images/generations
 COMIC_IMAGE_RESPONSE_FORMAT=b64_json
 ```
@@ -44,11 +44,11 @@ COMIC_IMAGE_RESPONSE_FORMAT=b64_json
 
 ```bash
 python3 .scripts/comic_generation.py generate \
-  --project asks-ai-agent \
+  --output-root projects/科普与报告/asks-ai-agent/outputs \
   --article-id 00-introduction \
   --asset-id cover \
-  --model Doubao-Seedream-4.5 \
-  --size 1792x1024 \
+  --model GLM-CogView3-Flash \
+  --size 1344x768 \
   --prompt '清爽的知识科普漫画；画面只表达一个主题……' \
   --dry-run
 ```
@@ -73,7 +73,7 @@ python3 .scripts/comic_generation.py generate \
 
 输出根必须是仓库内已经存在、且目录名为 `outputs` 的目录；`raw/`、`wiki/`、`inbox/` 和 `.research-memory/` 下路径一律拒绝。私有域仅允许真实的 `private/outputs`，不能使用其他 private 子目录。输入提示词路径、输出目录、图片与记录路径均禁止软链接。
 
-### 私有头像与 Seedream 4.0
+### 私有头像
 
 私有任务由宿主 Agent 直接执行 CLI，不进入 DSH 会话。先将用户明确选定的绘图描述保存到 `private/outputs/` 内 UTF-8 文件，再调用：
 
@@ -81,9 +81,9 @@ python3 .scripts/comic_generation.py generate \
 python3 .scripts/comic_generation.py generate \
   --output-root private/outputs \
   --article-id avatar-demo \
-  --asset-id seedream-v1 \
-  --model Doubao-Seedream-4.0 \
-  --size 2048x2048 \
+  --asset-id avatar-v1 \
+  --model GLM-CogView3-Flash \
+  --size 1024x1024 \
   --prompt-file private/outputs/avatar-prompt.txt \
   --allow-remote
 ```
@@ -105,7 +105,7 @@ style: >-
   清爽的编辑类知识漫画，明确线条，简化背景，手机端缩小后仍清楚，无水印。
 assets:
   - id: cover
-    size: 1792x1024
+    size: 1344x768
     prompt: 用一个人与 AI 助手协作的场景提出“什么是 AI Agent”。
   - id: panel-01
     prompt: 用单幅漫画表现聊天机器人只回答问题，而 Agent 会调用工具完成任务。
@@ -113,9 +113,9 @@ assets:
 
 ```bash
 python3 .scripts/comic_generation.py batch \
-  --project asks-ai-agent \
+  --output-root projects/科普与报告/asks-ai-agent/outputs \
   --storyboard projects/科普与报告/asks-ai-agent/notes/storyboard-example.yaml \
-  --model Doubao-Seedream-4.5 \
+  --model GLM-CogView3-Flash \
   --dry-run
 ```
 

@@ -1,0 +1,89 @@
+{
+  "schema": "gallery-work-v1",
+  "id": "asks-11-knowledge-units",
+  "title": "让知识跨越文档：Agent 如何把多篇资料积累成共同认识？",
+  "kind": "science-article",
+  "language": "zh-CN",
+  "edition": 1,
+  "selected_on": "2026-12-14",
+  "page_count": 11,
+  "capabilities": [
+    "write",
+    "comic-generation",
+    "illustration",
+    "visual-qa"
+  ],
+  "related_works": [
+    "asks-10-graph-model",
+    "asks-introduction"
+  ],
+  "references": [
+    {
+      "url": "https://arxiv.org/abs/2608.29612"
+    },
+    {
+      "url": "https://ceur-ws.org/Vol-523/Mons.pdf"
+    },
+    {
+      "url": "https://doi.org/10.3390/publications8020021"
+    }
+  ],
+  "rights": "../../RIGHTS.md",
+  "files": {
+    "README.md": "769a6f38647be688deeec90d70fd633933c8b791ceef5138c5a47d1274d04675",
+    "article.pdf": "217739a4c4e761a5006083510660578633793ed1500061caf20e7786b3b716e2",
+    "cover.webp": "0f931e2036182e582a688c3546a4e35e17e590500b650d9199a636637f4f1ae4",
+    "preview-01.webp": "7c27a0b775f76e502f8ea69d06d3b728e6d63d08337f48eafcfc53ba5d331e99",
+    "preview-05.webp": "f6f8407ab15dda31438dca3c1cf97feb2d864a1481b4bf037c997d3a1c818416"
+  },
+  "presentation": {
+    "name": "ASKS 科普 11 · 知识单元与跨文档积累",
+    "summary": "夜跑视频暂停时很清楚，播放时白墙为什么会闪？跟着 Agent 读三篇论文，看它怎样把发现、适用条件和出处写进同一张知识卡片，再用新证据修订它。",
+    "type_label": "科普文章",
+    "format_label": "11 页 · 图文 PDF",
+    "audience": "对 ASKS 与 AI Agent 感兴趣的普通读者",
+    "cover": "cover.webp",
+    "preview": "preview-01.webp",
+    "previews": [
+      {
+        "file": "preview-01.webp",
+        "label": "第 1 页 · 首页",
+        "document": "article.pdf"
+      },
+      {
+        "file": "preview-05.webp",
+        "label": "第 5 页 · 三篇论文，一张知识卡片",
+        "document": "article.pdf"
+      }
+    ],
+    "downloads": [
+      {
+        "file": "article.pdf",
+        "label": "阅读全文 PDF · 11 页"
+      }
+    ],
+    "capability_uses": [
+      {
+        "id": "write",
+        "text": "从夜跑视频的闪烁讲起，用三篇论文解释跨文档积累，再用黑洞观测展示新证据怎样改变已有记录。"
+      },
+      {
+        "id": "comic-generation",
+        "text": "用夜跑场景对照暂停与播放的效果，让读者留意连续画面中白墙的亮度。"
+      },
+      {
+        "id": "illustration",
+        "text": "用三种颜色把卡片上的每个问题连回相应论文，标出可供核对的图号或章节。"
+      },
+      {
+        "id": "visual-qa",
+        "text": "保留完整正文、四幅配图、图注和参考文献，逐页核对 PDF，添加章节书签。"
+      }
+    ],
+    "prompt": "请从一个日常问题出发，用三篇有联系的论文演示知识单元（KU）怎样跨文档积累知识。画一张示意图，让读者能从卡片上的每条判断找到对应的论文，再用一项新发现演示该怎样修订卡片。",
+    "source_note": "根据现有完整公众号图文稿制作，保留正文、配图、图注和参考文献。文中系统说明及实验结果沿用原稿的版本背景。",
+    "credit": "与 ASKS 协作制作；原稿中的制作说明、引文和配图标识予以保留。",
+    "boundary": "全文共 11 页。夜跑案例中的知识卡片用于教学，文末三条知识草稿节选自 ASKS。配图和引用材料的权利由相应权利人保留。",
+    "name_en": "ASKS 11 · Building Knowledge Across Documents"
+  }
+}

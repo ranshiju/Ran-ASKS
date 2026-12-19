@@ -7,6 +7,25 @@ manifests and checksums.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-19
+
+### Version decision / 版本判断
+
+- MINOR: Add per-file inbox routing, cleanup reports and slide outline review while keeping explicit domain selection and existing presentation projects compatible.
+- MINOR（中文）：新增收件箱逐文件分域、清理结果复查与演示文稿标题审阅，兼容显式域选择和已有演示文稿项目。
+
+### Highlights
+
+- Route a mixed inbox by file path. Ambiguous files stay available for review. The final report lists what remains and why. Meeting notes with conflicting dates or session numbers no longer trigger version suggestions.
+- Read slide titles in presentation order and compare rendered slides before and after an insertion. Slide tasks include the surrounding slides to help check transitions.
+- Explore 20 Gallery works, including a new 28-slide lecture on AI in physics, the revised 17-slide language model lesson and the eleventh ASKS article on building knowledge across documents.
+
+### 主要更新
+
+- 同一收件箱可按路径为每份材料指定领域。归属不明的材料保留待核，收尾报告列明剩余项和原因。日期或场次不同的会议纪要不再提示为同一材料的版本。
+- 可按放映顺序连读幻灯片标题，插页后对照原页画面，结合相邻页检查内容衔接。
+- Gallery 增至 20 件作品，新增 28 页《基于 AI 的物理学研究新范式》和 ASKS 科普第 11 篇《让知识跨越文档》，《大语言模型的演进与应用》更新至 17 页。
+
 ## [0.32.0] - 2026-12-14
 
 ### Version decision / 版本判断
@@ -1027,5 +1046,7 @@ manifests and checksums.
 
 [0.31.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.31.0
 
-[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.32.0...HEAD
 [0.32.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.32.0
+
+[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.33.0

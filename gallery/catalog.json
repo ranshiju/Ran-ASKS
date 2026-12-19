@@ -3,6 +3,7 @@
   "site_url": "https://ranshiju.github.io/Ran-ASKS/",
   "featured": "mpe-science-poster",
   "works": [
+    "ai-and-physics-research-paradigms",
     "llm-evolution-and-applications",
     "mixt-academic-talk",
     "mpe-science-poster",
@@ -20,7 +21,8 @@
     "asks-07-asks-first-use",
     "asks-08-agent-tool-registry",
     "asks-09-persistent-work",
-    "asks-10-graph-model"
+    "asks-10-graph-model",
+    "asks-11-knowledge-units"
   ],
   "capabilities": [
     {

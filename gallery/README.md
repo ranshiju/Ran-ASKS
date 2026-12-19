@@ -6,7 +6,8 @@
 
 | 作品 | 形式 | 使用功能 |
 | --- | --- | --- |
-| [大语言模型的演进与应用](works/llm-evolution-and-applications/README.md) | 14 页中文教学课件 · PPTX / PDF | 演示文稿制作 · 插图与图示 · 版式与导出 |
+| [基于 AI 的物理学研究新范式](works/ai-and-physics-research-paradigms/README.md) | 28 页中文教学课件 · PPTX / PDF | 演示文稿制作 · 插图与图示 · 版式与导出 |
+| [大语言模型的演进与应用](works/llm-evolution-and-applications/README.md) | 17 页中文教学课件 · PPTX / PDF | 演示文稿制作 · 插图与图示 · 版式与导出 |
 | [MixT 学术报告](works/mixt-academic-talk/README.md) | 24页中文学术报告 · PPTX / PDF | 演示文稿制作 · 模板复用 · 插图与图示 · 版式与导出 |
 | [PPT 素材库](works/presentation-assets/README.md) | 四项素材 · PNG / SVG / PPTX / ZIP | PPT 素材制作与复用 |
 | [MPE 科普展板](works/mpe-science-poster/README.md) | A0 科普海报 | 科普展板 · 插图与图示 · 理解试读 · 版式与导出 |
@@ -16,7 +17,7 @@
 
 ## ASKS 科普文章
 
-现有完整图文稿逐篇收录：ASKS 总介绍与“通过 ASKS 智能知识系统看 AI Agent”系列第 1—10 篇。提供完整 PDF、页码明确的预览与实际使用功能说明；原文系统说明保留其版本背景。
+本栏收录 ASKS 总介绍与“通过 ASKS 智能知识系统看 AI Agent”系列第 1—11 篇。每篇提供完整 PDF、标明页码的预览和制作时使用的功能说明。原文保留创作时的系统版本背景。
 
 | 作品 | 形式 | 使用功能 |
 | --- | --- | --- |
@@ -31,6 +32,7 @@
 | [ASKS 科普 08 · 工具与能力注册](works/asks-08-agent-tool-registry/README.md) | 10 页图文 PDF | 科普写作 · 漫画配图 · 版式与导出 |
 | [ASKS 科普 09 · 持续工作](works/asks-09-persistent-work/README.md) | 10 页图文 PDF | 科普写作 · 漫画配图 · 版式与导出 |
 | [ASKS 科普 10 · Graph 与知识关系](works/asks-10-graph-model/README.md) | 9 页图文 PDF | 科普写作 · 漫画配图 · 插图与图示 · 版式与导出 |
+| [ASKS 科普 11 · 知识单元与跨文档积累](works/asks-11-knowledge-units/README.md) | 11 页图文 PDF | 科普写作 · 漫画配图 · 插图与图示 · 版式与导出 |
 
 ## 从作品开始使用
 
@@ -40,7 +42,7 @@
 
 当前摄入支持一份匹配的 RIS/BibTeX 书目、长文分窗阅读及按失败触发的 API 恢复；使用方法见[摄入规范](../operations/INGEST.md)。
 
-现有 18 件精选作品，提供完整成品与下载。作品原稿、制作过程和本地来源记录不进入公开包。
+现有 20 件精选作品，提供完整成品与下载。作品原稿、制作过程和本地来源记录不进入公开包。
 
 ## 本地预览
 

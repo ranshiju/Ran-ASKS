@@ -1,6 +1,17 @@
-updated: '2026-11-13'
+updated: '2026-12-14'
 source: user-provided-provider-catalog
 enforced: false
+provider_listing_check:
+  date: '2026-12-14'
+  endpoint: /models
+  screenshot_only:
+    - ERNIE-4.5-Turbo-32K
+    - Qwen3-Max
+    - ERNIE-4.5-Turbo-128K
+    - ERNIE-5.0-Thinking-Preview
+    - ERNIE-4.5-Turbo-VL-32K
+    - DeepSeek-V3.2-Exp
+  note: models 按用户截图顺序收录。当前账号的接口未列出以上型号，调用权限待核实。接口列出也不代表已通过推理测试。
 notes:
   - 本目录的具体模型为维护者个人配置与评测记录，不是系统强制要求；其他用户自主指定摄入 LLM 与兜底子 agent LLM，运行时读取各自环境配置。
   - 该清单用于模型选择与配置审计，不作为运行时白名单；provider 模型上下线不应阻断摄入。
@@ -52,7 +63,7 @@ presentation_artwork:
     - 本次 low 档曾出现科学误述与协议错误，反馈修订后 high 档产出合法候选；单页试验不代表通用质量保证。
     - 这是 LLM 主导的可编辑矢量图创作，不宣称 GLM 支持原生位图 images/generations 接口。
 image_generation:
-  status: pending_probe
+  status: partially_probed
   api_profile: COMIC_IMAGE
   endpoint_kind: openai_images
   default_model: null
@@ -62,25 +73,13 @@ image_generation:
   candidates:
     - model: GLM-CogView3-Flash
       task: text_to_image
-      probe_status: pending
-    - model: Doubao-Seedream-3.0-T2I
-      task: text_to_image
-      probe_status: pending
-    - model: Doubao-Seedream-4.0
-      task: text_to_image
-      probe_status: pending
-    - model: Doubao-Seedream-4.5
-      task: text_to_image
-      probe_status: pending
-    - model: Doubao-Seedream-5.0-lite
-      task: text_to_image
-      probe_status: pending
+      probe_status: image_generation_succeeded_2026_12_14
     - model: WanX2.1-T2I-Turbo
       task: text_to_image
       probe_status: pending
     - model: WanX2.1-T2I-Plus
       task: text_to_image
-      probe_status: pending
+      probe_status: no_image_in_response_2026_12_14
 agent_profiles:
   content_repair_worker:
     status: limited_pilot
@@ -236,101 +235,105 @@ visual_capabilities:
       evidence: provider_catalog_only
       probe_status: pending
 models:
+  - Kimi-K3.1-Pro-HighSpeed
+  - MiniMax-H3
   - GLM-Embedding-2
-  - Qwen3.7-Plus
-  - MiniMax-I2V-01-Live
   - DeepSeek-V4-Pro-0813
-  - GLM-CogView3-Flash
-  - Doubao-Seedream-3.0-T2I
-  - Kimi-K3
+  - MiniMax-M3.1-Flash
+  - MiMo-V2.6-Pro
   - GLM-Embedding-3
-  - GLM-ASR-2512
   - Qwen3.6-27B
   - GLM-5-Turbo
   - GLM-X-F
   - GLM-Z1-AirX
-  - DeepSeek-R1
-  - Kimi-K2.5
-  - DeepSeek-V3.2-Thinking
-  - Kimi-K2.6
-  - ERNIE-5.0-Thinking-Preview
+  - Agents-A1
   - WanX2.1-T2I-Turbo
-  - Qwen3.6-Plus
-  - Doubao-Seedream-5.0-lite
-  - GLM-4.5V
-  - Baichuan-M2-128K
-  - Qwen3.5-27B
+  - Hy4
+  - ERNIE-5.1
   - GLM-4-Plus
-  - GLM-5.3
-  - GLM-5.3-EV
-  - GLM-5.3-FlashX
-  - GLM-5.3-Flash
-  - GLM-5.2
-  - Qwen3.5-122B-A10B
-  - DeepSeek-V3-250324
   - DeepSeek-OCR
-  - MiniMax-M3
-  - Qwen3.8-Max
-  - MiniMax-M2
-  - GLM-5.1
-  - Doubao-Seedream-4.0
   - PaddleOCR-VL-0.9B
   - GLM-4-Flash
-  - Qwen3.5-397B-A17B
-  - Doubao-Seedream-4.5
-  - MiniMax-T2V-01-Director
-  - DeepSeek-V3.2-Instruct
   - AWS-GPT-5.6-Luna
   - GLM-4.5-Air
-  - GLM-4.6V
   - PaddleOCR-VL-1.5
-  - GLM-5
-  - DeepSeek-V4-Pro
   - MiniMax-Text-01
   - GLM-4V-Flash
   - Qwen-Long
   - AWS-GPT-5.6-Terra
   - AWS-GPT-5.6-Sol
-  - GLM-4-9B
-  - GLM-4-Long
   - ERNIE-4.5-Turbo-32K
-  - MiniMax-M1-80k
-  - Baichuan-M3
   - MiniMax-T2V-01
   - GLM-4.5-AirX
+  - U2-Flash-1118
+  - Qwen3-Max
+  - GLM-4.5-Flash
+  - Qwen3.7-Max
+  - GLM-5.3-Flash
+  - GLM-4.7
+  - GLM-4.6
+  - ERNIE-4.5-Turbo-128K
+  - GLM-4.5
+  - DeepSeek-V4.1-Flash-1017
+  - DeepSeek-V4-Flash-0731
+  - GLM-4-FlashX
+  - Qwen3.8-27B
+  - Kimi-K3.1-Pro
+  - MiniMax-I2V-01-Director
+  - Qwen3.6-Flash
+  - Qwen3.7-Plus
+  - MiniMax-I2V-01-Live
+  - GLM-CogView3-Flash
+  - Kimi-K3
+  - GLM-ASR-2512
+  - DeepSeek-V4-Flash-Vision-Exp
+  - GLM-5.3-FlashX
+  - Kimi-K2.5
+  - Kimi-K2.6
+  - Kimi-K2.7
+  - ERNIE-5.0-Thinking-Preview
+  - Qwen3.6-Plus
+  - GLM-4.5V
+  - Baichuan-M2-128K
+  - Qwen3.5-27B
+  - GLM-5.3
+  - GLM-5.2
+  - Qwen3.5-122B-A10B
+  - GLM-5.4
+  - MiniMax-M4
+  - MiniMax-M3
+  - Qwen3.8-Max
+  - MiniMax-M2
+  - GLM-5.1
+  - Qwen3.8-Flash
+  - Qwen3.5-397B-A17B
+  - MiniMax-T2V-01-Director
+  - GLM-4.6V
+  - GLM-5
+  - GLM-4-9B
+  - GLM-4-Long
+  - MiniMax-M1-80k
+  - Baichuan-M3
+  - DeepSeek-V4.1-Flash-1017-EV
   - AWS-Claude-Opus-4.7
   - AWS-Claude-Opus-4.8
   - GLM-4.5-X
   - ERNIE-4.5-Turbo-VL-32K
-  - MiniMax-Hailuo-02
-  - MiniMax-M2.7
-  - MiniMax-M2.5
+  - Qwen4-Max
   - MiniMax-I2V-01
-  - Doubao-Seedance-1.0-Pro
   - GLM-4-Air
-  - DeepSeek-R1-0528
-  - GLM-4.5-Flash
-  - Qwen3.7-Max
   - GLM-4V-Plus-0111
-  - DeepSeek-V4-Flash
+  - Spark-X2.6
   - GLM-Z1-Flash
-  - GLM-4.7
   - GLM-Z1-Air
-  - DeepSeek-V3.1-Terminus
-  - GLM-4.6
-  - ERNIE-4.5-Turbo-128K
-  - GLM-4.5
   - Qwen3.5-Plus
+  - Hy4-Flash
   - GLM-Rerank
   - WanX2.1-T2I-Plus
+  - DeepSeek-V4.1-Flash
   - Qwen3.5-35B-A3B
-  - DeepSeek-V4-Flash-0731
-  - GLM-4-FlashX
   - Baichuan-M2
   - DeepSeek-V3.2-Exp
-  - Intern-S2-Preview
+  - GLM-5.3-EV
   - GLM-4-AirX
   - GLM-4V
-  - DeepSeek-V3.1
-  - MiniMax-I2V-01-Director
-  - DeepSeek-V3.2

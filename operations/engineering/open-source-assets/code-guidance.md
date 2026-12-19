@@ -220,6 +220,10 @@ python3 .scripts/ingest_document.py --file inbox/<file> --subproject admin
 
 ### 1.1a `.scripts/ingest_inbox.py`（统一摄入入口）
 
+- **逐项分域**　`inbox_plan.classify_source` 与 `document_route` 同时服务计划和执行。Agent/API 使用按完整相对路径确定的域。新文档优先采用 `--subproject-for inbox/路径 域`，其次是显式 `--subproject`，最后看强信号。冲突或未知时保留该项待判，已有事务按原域恢复。分类续跑保留逐项参数，论文固定 academic。分类明细在 `classification_decisions` 记录域及依据。会议材料预览会排除文件名中日期或场次冲突的候选。
+
+- **摄入后清理**　Agent/API 共用 `inbox_source_policy`。单项成功或精确重复移走原件后，`prune_empty_directories` 只沿原件父目录链移除普通 `.DS_Store` 和空目录。整箱 `cleanup_scanned_inbox` 复用 `discover_sources` 的自底向上目录顺序，加上根目录并核验过期的原件保护记录。空列表代表只扫描到根目录，`None` 表示未执行整箱扫描。回执的 `removed_metadata` 和 `removed_directories` 只记录该步实际移除的路径。整箱回执另含 `inbox_remaining`，报告独立复查的常驻文件、剩余原因、路径样例和核验是否完整。详见[收件箱扫描范围](../INBOX.md#收件箱扫描范围)。
+
 - **CLI Agent 输出视图**：`ingest_inbox.py --output-view agent` 在摄入、恢复、对账的 stdout 中仅删除与 canonical `items` 完全相同的 `files`，不改持久报告或业务状态；默认 `compat` 保持旧字段。完整 agent-task、错误、维护动作和来源地址保留。
 
 - **对话入口**：用户在对话中提交附件/路径并要求摄入时，宿主调用 `wg.py ingest <path> --keep-source --subproject <domain>`，包括原件已在 inbox 的情况；纯正文使用 `wg.py ingest --stdin --name <title.txt|title.md> --subproject <domain>`，以 stdin 数据原样传输，不拼接 shell、摘要或润色。`inbox_source_policy.py` 是 shared 来源生命周期保护内核；原件与受管副本物理分离，inbox 内原件通过 `inbox-source-retention-v1` 持久标记在扫描、重复清理和事务清理中受保护。仅副本清理，失败后恢复同一输入/事务。普通 inbox 队列行为不变，来源策略不是事实源。标记绑定原件路径而非内容哈希；内容变化不解除保护，标记损坏或标记/目录为符号链接时失败关闭，不能继续清理。`inbox_plan.retained_sources` 显示保留项。原始正文通过 bytes stdin 传递；来源生命周期回归入口为 `python3 .scripts/test_chat_intake.py`，并组合 `test_inbox_plan.py` 与 `test_ingest_pipeline.py`。
@@ -1389,7 +1393,8 @@ python3 .scripts/test_presentation_runtime.py --render
 - **定位**：先接续已有项目，再 `init --project projects/<workspace> --plan <json>`；store 限定一级项目的 presentations/<id>，拒绝符号链接、外部路径和直接 Raw 写入。
 - **事务**：严格 expected revision + 本机 flock；完整新 revision/file hashes/receipt fsync 后切换 current.json；旧版本不覆盖，孤立 revision 只报告，不按 mtime 选最新。assets 保留源字节及已批准预览；不是 Synology 跨设备锁。
 - **状态**：set-content → approve-content → set-design → approve-design → build → review → lock；review=failed 阻断 lock，unlock 必须有明确用户来源。内容/主题/来源变化按依赖失效，锁页受影响先拒绝并列出页面；更新其他独立页保持锁页快照。完整 JSON 字段按需读 PRESENTATION 的“阶段1A 命令与数据协议”。
-- **教学接续**：仅 `presentation_kind=teaching` 的 content/design prepare 从同一 revision 按 session.slide_order 派生 `context.lesson`，含用途、课时、预算秒数总和与逐页 ID、内容标题（未写为 null）、阶段、时间预算。存在相邻内容时追加 previous_content / next_content 输入定位，正文、备注和来源留在原文件。语义取舍由宿主完成，沿用原计划、校验和批准快照。
+- **学术报告标题**。仅 `presentation_kind=academic` 的 content/design prepare 按同一 revision 的 `session.slide_order` 提供 `context.purpose` 和 `context.academic_outline`。每项按 slide_id 并列计划中的 task 和当前内容的 title，未写的标题为 null。宿主对照整场目的、各页任务和前后标题判断何处需要点明讲述目的，核对措辞与页面证据。原题已交代作用时保留。相邻页已有内容时，inputs 按实际页序提供同一修订的 previous_content、next_content 路径，按需对照段间承接。草稿和批准状态保持独立。程序不代拟标题或评分。沿用原有内容与批准快照。
+- **教学接续**：仅 `presentation_kind=teaching` 的 content/design prepare 从同一 revision 按 session.slide_order 派生 `context.lesson`，含用途、课时、预算秒数总和与逐页 ID、内容标题（未写为 null）、阶段、时间预算。教学页可选 `teaching_focus`，含 takeaway、terms 及可选 title_focus（标题重点，最多 160 字符），随原页任务参与内容快照。准备任务的 lesson.focus 提供本页原值，outline 按实际顺序列出有记录页的 takeaway 和 term_labels，有 title_focus 时并列返回该值，供宿主对照实际标题、核心知识和术语。标题保持原稿值，程序不代填或评分。存在相邻内容时追加 previous_content / next_content 输入定位，正文、备注和来源留在原文件。语义取舍由宿主完成，沿用原计划、校验和批准快照。
 - **设计任务**：`prepare --kind design` 新页返回空layout_id及定向设计规范locator，check/commit沿原validator拒绝未选择值；显式选择支持布局才可提交，已有设计不重置。候选不能充当设计建议或用户批准。
 - **renderer**：`.scripts/presentation_render.py` 只提供 title/image_text/flow；固定 IR 几何和原生文本/矩形/连接线/独立图片，复用本地 PPTX→PDF→PNG，核对原生对象与回读文字。fc-list 字体文件清单、依赖版本/源码/实际字体写入指纹；缺项或变更阻断旧图确认，不冒充视觉检查或字体等价。
 - **边界**：没有外部 build-pass 导入接口；整套最终组装由 presentation_delivery 承担；没有页码、任意模板、图表编辑器或自动事实认证。status 固定 local_only，报告 blocked/过期/实际预览路径；commit 的 committed 只说明状态提交，不代表用户或整套验收。
@@ -1410,6 +1415,8 @@ python3 .scripts/test_presentation_state.py --render
 
 - **归属**：shared 本地确定性入口；Agent 负责理解显式指令、读取视觉文字报告、判断来源支持和提出引用替换；`form-api` 显式调用独立视觉 API，不导入 DSH/llm_structured。
 - **导出**：`export --store --expected-revision` 默认 `--mode pagewise`，全部页已锁定。两种整套模式用 `--mode auto|discuss-auto --instruction <真实生成指令>`，要求全部页已构建且制作期视觉通过，复验来源/依赖有效，从 content/design/IR 原生组装整套 PPTX 及预览；回执记录模式、生成指令和 unaccepted_slides。两种路径都保留三个 assistance=not_executed，导出不改变单页批准记录或创作 revision。
+- **标题连读**　`title-outline --pptx "报告.pptx"` 独立只读本地原稿，输出 source_sha256 和按默认页序排列的 slides。page 从 1 开始，section 来自分节信息，hidden 标注隐藏页。title 依据标题占位符、名为 title 的文本框或与原生连续文本吻合的页名，basis 记录识别依据。多个标题候选或无法定位时返回 null，按原页确认。未做视觉验证、OCR 或连贯性评分。
+- **画面对比**：`compare-previews --before old.pdf --after new.pdf [--inserted 2 6] [--removed 3]` 只读本地 PDF，无需 Store。按新版插入位置和旧版删除位置分别排除后，保留页按顺序以 108 dpi 比较静态画面。输出文件哈希及变化页码对。matched 返回 0，different 或 failed 返回 1。重复、越界、无保留页或保留页数量不等时拒绝比较。单独核对原生交互与备注。
 - **独立入口**：capability presentation 的 form-check / evidence-check / citation-redact，分别为 PPT形式检查 / PPT证据核查 / PPT引用脱敏；prepare 必须有真实 instruction、明确 slides/revision，形式/脱敏指定 output-id，证据必须有 question（无需先导出）。完整结果字段按需读取 PRESENTATION“阶段1B 导出与按需操作协议”。
 - **事务**：同一 Store 本机锁；requests/<id> 持久绑定指令/范围/版本；候选结果在 temp。check/commit 共享 validator，check 不渲染，commit 不重复提交。outputs/<id> 完整目录经 fsync+rename 发布，receipt/seal 校验文件集合与哈希；pending 只报告，旧成品与锁页不改写。不声称分布式锁或人类身份认证。
 - **边界**：形式检查由 API 接收成品与批准预览两份图片，收集源绑定回执；旧宿主记录只历史兼容；证据程序仅验证原文页/行位置和引文，不评价语义支持；引用脱敏只支持原生文字字段的完整 before/after，生成独立 local_only 版本，不代表全面隐私审计或公开授权，内部快照/报告不当公开附件。

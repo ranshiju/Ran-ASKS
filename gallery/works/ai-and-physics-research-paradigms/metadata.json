@@ -1,0 +1,141 @@
+{
+  "schema": "gallery-work-v1",
+  "id": "ai-and-physics-research-paradigms",
+  "title": "基于 AI 的物理学研究新范式",
+  "kind": "teaching-slides",
+  "language": "zh-CN",
+  "edition": 1,
+  "selected_on": "2026-12-15",
+  "slide_count": 28,
+  "canvas_mm": [
+    338.6667,
+    190.5
+  ],
+  "capabilities": [
+    "presentation",
+    "illustration",
+    "visual-qa"
+  ],
+  "references": [
+    {
+      "url": "https://noirlab.edu/public/news/noirlab2605/"
+    },
+    {
+      "url": "https://doi.org/10.1038/s41586-023-06735-9"
+    },
+    {
+      "url": "https://arxiv.org/abs/1710.08864"
+    },
+    {
+      "url": "https://doi.org/10.1103/PhysRevX.8.031012"
+    },
+    {
+      "url": "https://proceedings.mlr.press/v37/sohl-dickstein15.html"
+    },
+    {
+      "url": "https://jalammar.github.io/illustrated-stable-diffusion/"
+    },
+    {
+      "url": "https://arxiv.org/html/2605.25344v2"
+    }
+  ],
+  "related_works": [
+    "llm-evolution-and-applications",
+    "mixt-academic-talk"
+  ],
+  "rights": "../../RIGHTS.md",
+  "files": {
+    "README.md": "817af24f639a668e4af30b470a894b61592b07c73c951c763413c63af45ce1d3",
+    "cover.webp": "dd8bdc7f5f405940ce640c52217e2cd3795bddff8942e992cf759408f6ec4f5e",
+    "lecture.pdf": "2d099836133eebf3b2c84bf2d038092710ed60dc3f50fc87e26efb8796a1084a",
+    "lecture.pptx": "c13d1deb42b519b015137abe253bbce3e24709e6e2d1d8db401efd45293e04ae",
+    "preview-01.webp": "df73a1272592b11a4e9a143a3ab74f60aa3556f5df1957aeda9c27031a8e40c1",
+    "preview-03.webp": "3154dd70b74f79be2a2a4b4956cef2cc395dfa634e392f9afea42c2bb1b31a2a",
+    "preview-08.webp": "58d4710ae99d755e8c83e6b385f9c7be3aae5b1b9549a8ba4502a39148f46561",
+    "preview-12.webp": "6cdb120dcbaacce904015acbf2a38d67c13b19f5ca7203d617b5ca0ba2433d12",
+    "preview-21.webp": "db3c110cc01df7c4c0ca32b03e789d4679837841f49abac439c35303e5d9f721",
+    "preview-24.webp": "02f091f16c941f91bca9f413f2c9b26ca0a7390ba12e5cdb57116aaa56fb3a88",
+    "preview-25.webp": "2928733a1a32100681b2e0e42397ff5b46292a14aa93c0afa90a4f5c58e0bb38",
+    "preview-28.webp": "ca52069a1792e25c93c428143300230ee7f1f6e35c6181a9dd208cfff18b4d89"
+  },
+  "presentation": {
+    "name": "基于 AI 的物理学研究新范式",
+    "name_en": "AI and New Paradigms in Physics Research",
+    "summary": "同一只单摆，实验、理论、数值计算和数据驱动各怎样预测周期？从四种范式走向巡天与材料发现，再看物理如何启发图像生成和语言模型压缩。",
+    "type_label": "教学课件",
+    "format_label": "28 页 · 中文 · 16:9 · PPTX / PDF",
+    "audience": "物理专业大一学生",
+    "cover": "cover.webp",
+    "preview": "preview-01.webp",
+    "previews": [
+      {
+        "file": "preview-01.webp",
+        "label": "第 1 页 · 从星光的明暗变化看四种研究范式",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-03.webp",
+        "label": "第 3 页 · 同一个单摆，四种研究范式",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-08.webp",
+        "label": "第 8 页 · 物理学进展中的四种研究范式",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-12.webp",
+        "label": "第 12 页 · 从巡天警报到候选晶体，怎样检验模型预测？",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-21.webp",
+        "label": "第 21 页 · 只改一个像素，模型为何改变判断？",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-24.webp",
+        "label": "第 24 页 · 从物质扩散到图像生成",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-25.webp",
+        "label": "第 25 页 · MixT 压缩语言模型的收益与性能突变",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-28.webp",
+        "label": "第 28 页 · 给刚开始学物理的你",
+        "document": "lecture.pdf"
+      }
+    ],
+    "downloads": [
+      {
+        "file": "lecture.pdf",
+        "label": "阅读完整课件 PDF · 28 页"
+      },
+      {
+        "file": "lecture.pptx",
+        "label": "下载 PowerPoint · 含讲者备注"
+      }
+    ],
+    "capability_uses": [
+      {
+        "id": "presentation",
+        "text": "让学生先比较同一只单摆的四种研究方法，再用巡天、材料和生成模型区分 AI 帮助物理研究与物理启发 AI 的两种方向。"
+      },
+      {
+        "id": "illustration",
+        "text": "把凌星观测画成封面分镜，用物理史散点图展示研究方法的演进，用加噪和去噪示意说明图像生成。"
+      },
+      {
+        "id": "visual-qa",
+        "text": "核对 28 页 PDF 的正文与画幅，检查物理史散点图、课堂动画的静态画面及代表页预览。"
+      }
+    ],
+    "prompt": "请面向物理专业大一学生制作一份《人工智能导论》课件。先固定一个熟悉的物理问题，对照实验、理论、数值计算和数据驱动怎样得出结论，再用物理学史和前沿案例说明这些方法怎样协作。接着反转视角，讲清物理原理如何改变 AI 的设计和检验。标注数据、图像和适用条件，在备注中安排预测和讨论，交付可编辑的 PPTX 与完整 PDF。",
+    "source_note": "《人工智能导论 A》第三模块。第 8 页按入选的物理学进展展示研究方法的历史分布，一项进展可以涉及多种方法。第 10、11 页分别取材于鲁宾天文台和 GNoME，第 25 页的模型压缩结果来自 MixT 论文。",
+    "credit": "冉仕举 · 首都师范大学物理与光电工程学院。作者与 ASKS 协作制作。",
+    "boundary": "物理史图中的比例只描述所选样本。第 25 页的性能突变对应特定模型与训练条件，结冰用于类比。PowerPoint 保留分步揭示，PDF 展示完整画面。"
+  }
+}

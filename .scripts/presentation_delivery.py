@@ -418,9 +418,126 @@ class Delivery:
             return self._result(receipt)
 
 
+def _slide_title(slide, ns):
+    """Read declared titles or corroborate a page name with native text runs."""
+    page = slide.find('p:cSld', ns)
+    ps.require(page is not None, 'Slide lacks common slide data')
+    name = page.get('name', '').strip()
+    labels, texts = [], []
+    for shape in page.findall('p:spTree//p:sp', ns):
+        props = shape.find('p:nvSpPr/p:cNvPr', ns)
+        if props is None or props.get('hidden') in ('true', '1'):
+            continue
+        paragraphs = shape.findall('p:txBody/a:p', ns)
+        value = ' '.join(''.join(' ' if node.tag == '{%s}br' % ns['a'] else node.text or ''
+                                 for node in para.iter() if node.tag in ('{%s}t' % ns['a'], '{%s}br' % ns['a']))
+                         for para in paragraphs).strip()
+        if not value:
+            continue
+        texts.append(value)
+        ph = shape.find('p:nvSpPr/p:nvPr/p:ph', ns)
+        if ph is not None and ph.get('type') in ('title', 'ctrTitle'):
+            labels.append((value, 'placeholder'))
+        elif props.get('name') == 'title':
+            labels.append((value, 'named_shape'))
+    if len(labels) == 1:
+        return labels[0]
+    if labels:
+        return None, 'ambiguous'
+    # A split title can span adjacent text boxes. Never promote arbitrary
+    # first lines, slide names alone, or snippets within longer body text.
+    if name:
+        target = ''.join(name.split())
+        pieces = [''.join(t.split()) for t in texts]
+        for start, piece in enumerate(pieces):
+            if not target.startswith(piece):
+                continue
+            joined = piece
+            for index in range(start + 1, len(pieces)):
+                if len(joined) >= len(target):
+                    break
+                joined += pieces[index]
+            if joined == target:
+                return name, 'name_and_text'
+    return None, 'unresolved'
+
+
+def title_outline(source):
+    """Read default slide order, retaining hidden pages for stable numbering."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    from pptx_structure import NS, relationships
+
+    path = Path(source)
+    ps.require(path.suffix.lower() == '.pptx' and not path.is_symlink() and path.is_file(),
+               'Provide a local PPTX file')
+    digest = render.file_hash(path)
+    rows = []
+    with zipfile.ZipFile(path) as archive:
+        part = 'ppt/presentation.xml'
+        pres = ET.fromstring(archive.read(part))
+        links = relationships(archive, part)
+        sections = {item.get('id'): section.get('name')
+                    for section in pres.findall('.//{*}sectionLst/{*}section')
+                    for item in section.findall('{*}sldIdLst/{*}sldId')}
+        for number, ref in enumerate(pres.findall('p:sldIdLst/p:sldId', NS), 1):
+            rel = links.get(ref.get('{%s}id' % NS['r']))
+            ps.require(rel and rel['kind'] == 'slide' and not rel['external'],
+                       f'Missing or invalid slide relationship at page {number}')
+            slide = ET.fromstring(archive.read(rel['part']))
+            title, basis = _slide_title(slide, NS)
+            rows.append({'page': number, 'section': sections.get(ref.get('id')),
+                         'hidden': slide.get('show') in ('false', '0'), 'title': title, 'basis': basis})
+    ps.require(rows, 'Empty presentation')
+    ps.require(digest == render.file_hash(path), 'Presentation changed while reading')
+    return {'source_sha256': digest, 'slides': rows}
+
+
+def compare_previews(before, after, *, inserted=(), removed=()):
+    """Compare retained pages in reading order, using explicit one-based exclusions."""
+    import fitz
+
+    def retained(doc, exclude):
+        ps.require(doc.is_pdf and not doc.needs_pass, 'Expected an unlocked PDF preview')
+        skip = set(exclude)
+        ps.require(len(skip) == len(exclude) and
+                   all(type(i) is int and 1 <= i <= len(doc) for i in skip),
+                   'Use unique in-range page numbers starting at 1')
+        return [i for i in range(1, len(doc) + 1) if i not in skip]
+
+    def pixels(page):
+        bounds = page.rect
+        ps.require(0 < bounds.width <= 8192 and 0 < bounds.height <= 8192 and
+                   bounds.width * bounds.height <= 8_000_000, 'Unexpected slide dimensions')
+        pix = page.get_pixmap(dpi=108, colorspace=fitz.csRGB, alpha=False)
+        return bounds, pix.width, pix.height, pix.samples
+
+    paths = [Path(before), Path(after)]
+    ps.require(all(p.suffix.lower() == '.pdf' and not p.is_symlink() and p.is_file() for p in paths),
+               'Provide two local PDF files')
+    hashes = [render.file_hash(p) for p in paths]
+    with fitz.open(paths[0]) as old, fitz.open(paths[1]) as new:
+        left, right = retained(old, removed), retained(new, inserted)
+        ps.require(left and len(left) == len(right), 'Check inserted and removed pages against both previews')
+        changed = [{'before': a, 'after': b} for a, b in zip(left, right)
+                   if pixels(old[a - 1]) != pixels(new[b - 1])]
+    ps.require(hashes == [render.file_hash(p) for p in paths], 'Preview changed during comparison')
+    return {'status': 'different' if changed else 'matched', 'scope': 'retained_pdf_pages',
+            'before_sha256': hashes[0], 'after_sha256': hashes[1], 'dpi': 108,
+            'inserted': sorted(inserted), 'removed': sorted(removed),
+            'compared': len(left), 'changed': changed}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
+    outline = sub.add_parser('title-outline', help='Read local PPTX titles in presentation order')
+    outline.add_argument('--pptx', required=True)
+    compare = sub.add_parser('compare-previews', help='Read-only comparison of retained PDF pages')
+    compare.add_argument('--before', required=True)
+    compare.add_argument('--after', required=True)
+    compare.add_argument('--inserted', nargs='+', type=int, default=[], help='New PDF page numbers')
+    compare.add_argument('--removed', nargs='+', type=int, default=[], help='Old PDF page numbers')
     for name in ('export', 'status', 'prepare', 'check', 'commit', 'form-api'):
         command = sub.add_parser(name)
         command.add_argument('--store', required=True)
@@ -441,6 +558,13 @@ def main(argv=None):
             command.add_argument('--result', required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == 'title-outline':
+            print(json.dumps(title_outline(args.pptx), ensure_ascii=False))
+            return 0
+        if args.command == 'compare-previews':
+            result = compare_previews(args.before, args.after, inserted=args.inserted, removed=args.removed)
+            print(json.dumps(result, indent=2))
+            return 0 if result['status'] == 'matched' else 1
         delivery = Delivery(ps.Store(args.store))
         if args.command == 'export':
             result = delivery.export(args.expected_revision, mode=args.mode, instruction=args.instruction)
@@ -460,6 +584,9 @@ def main(argv=None):
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if result.get('status') == 'blocked' else 0
     except Exception as exc:
+        if args.command in ('compare-previews', 'title-outline'):
+            print(json.dumps({'status': 'failed', 'error': str(exc)}, ensure_ascii=False))
+            return 1
         print(json.dumps({'status': 'failed', 'error_type': type(exc).__name__, 'error': str(exc),
             'recovery': 'Inspect delivery status; pending directories are never promoted by mtime'}, ensure_ascii=False))
         return 1

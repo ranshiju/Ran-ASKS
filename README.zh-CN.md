@@ -1,5 +1,5 @@
 # Ran-ASKS
-> 当前 main 版本: v0.32.0
+> 当前 main 版本: v0.33.0
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
@@ -10,14 +10,14 @@
 
 <table>
 <tr>
-<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><img src="gallery/works/llm-evolution-and-applications/cover.webp" width="280" alt="大语言模型的演进与应用"></a></td>
+<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/ai-and-physics-research-paradigms/index.html"><img src="gallery/works/ai-and-physics-research-paradigms/cover.webp" width="280" alt="基于 AI 的物理学研究新范式"></a></td>
+<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-11-knowledge-units/index.html"><img src="gallery/works/asks-11-knowledge-units/cover.webp" width="280" alt="ASKS 科普 11 · 知识单元与跨文档积累"></a></td>
 <td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><img src="gallery/works/mixt-academic-talk/cover.webp" width="280" alt="MixT 学术报告"></a></td>
-<td width="33%" align="center" valign="middle"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><img src="gallery/works/presentation-assets/cover.webp" width="280" alt="PPT 素材库"></a></td>
 </tr>
 <tr>
-<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html"><strong>大语言模型的演进与应用</strong></a><br><sub title="收录日期">2026-12-14</sub></td>
+<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/ai-and-physics-research-paradigms/index.html"><strong>基于 AI 的物理学研究新范式</strong></a><br><sub title="收录日期">2026-12-15</sub></td>
+<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/asks-11-knowledge-units/index.html"><strong>ASKS 科普 11 · 知识单元与跨文档积累</strong></a><br><sub title="收录日期">2026-12-14</sub></td>
 <td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/mixt-academic-talk/index.html"><strong>MixT 学术报告</strong></a><br><sub title="收录日期">2026-11-22</sub></td>
-<td align="center"><a href="https://ranshiju.github.io/Ran-ASKS/works/presentation-assets/index.html"><strong>PPT 素材库</strong></a><br><sub title="收录日期">2026-11-14</sub></td>
 </tr>
 </table>
 
@@ -66,7 +66,13 @@ Markdown 版是默认在线阅读入口。PDF 保留用于下载和打印，不�
 *保留的来源被编译为互补的 Wiki 与图结构界面。这些界面为后续工作提供导航，
 而事实使用最终返回到具有明确地址的来源证据。*
 
-## v0.32.0 新功能
+## v0.33.0 新功能
+
+课程资料、会议纪要和论文可以放在同一收件箱。核对扫描计划后，可用 `--subproject-for inbox/课程/讲义.md teaching` 单独指定一份文件的领域。处理完毕后，[收件箱报告](operations/INBOX.md)会列出剩余项和保留原因。
+
+用[演示文稿工具](operations/PRESENTATION.md)按放映顺序连读标题，检查整场报告的主线。插入新页后，还能对照原有页面的画面。Gallery 新增[《基于 AI 的物理学研究新范式》](https://ranshiju.github.io/Ran-ASKS/works/ai-and-physics-research-paradigms/index.html)与[《让知识跨越文档》](https://ranshiju.github.io/Ran-ASKS/works/asks-11-knowledge-units/index.html)。
+
+### 组织子目录与制作教学课件
 
 **升级后首次摄入前，请先核对收件箱扫描计划。** 系统现在会递归扫描子目录。若有仅供备份的材料，请提前移出 `inbox/`。同名文件按相对路径区分，PDF 在所在目录匹配书目文件。安装 `office` 可选依赖后，还能离线读取 MHT 和 MHTML 网页存档。详见[收件箱指南](operations/INBOX.md)。
 
@@ -78,7 +84,7 @@ python3 .scripts/wg.py graph-visualize --atlas academic --html
 
 搜索并点选节点，可查看相邻节点、关系和支持这些关系的来源。去掉 `--html` 可导出 PNG。对外分享前，请先检查[导出文件](operations/GRAPH_VISUALIZE.md)中的来源路径。
 
-制作[教学课件](operations/PRESENTATION.md)时，每页任务都会带上整讲提纲、进度、时间预算和相邻页材料。Gallery 新增 14 页中文课件[《大语言模型的演进与应用》](https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html)，从预测下一个词讲到如何判断实验证据，提供带讲者备注的 PPTX 和 PDF。
+制作[教学课件](operations/PRESENTATION.md)时，每页任务都会带上整讲提纲、进度、时间预算和相邻页材料。Gallery 提供 17 页中文课件[《大语言模型的演进与应用》](https://ranshiju.github.io/Ran-ASKS/works/llm-evolution-and-applications/index.html)，从预测下一个词讲到如何判断实验证据，提供带讲者备注的 PPTX 和 PDF。
 
 ### v0.30.0 主要功能
 
@@ -375,7 +381,7 @@ PATCH／MINOR／MAJOR，不按文件数或行数排号；脚本记录依据、�
 `python3 .scripts/wg.py ingest --stdin --name notes.txt --subproject academic`。
 按内容选择实际领域，不必固定为 academic。文件原件即使位于 inbox 也保留，
 只清理受管暂存副本；纯文本按原始 UTF-8 字节保存，不先摘要或规范化正文。
-普通 inbox 的完成后清理规则不变。
+普通 inbox 处理完毕后可查看剩余项和保留原因。
 
 原生 `.pptx` 摄入逐页保存文字、表格、备注和对象位置，并在语义生成前由当前宿主
 对照本地页图复核全部页面、关键字段与非文本信息遗漏。原件、可读 companion 和

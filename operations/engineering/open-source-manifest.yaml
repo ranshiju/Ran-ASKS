@@ -27,6 +27,19 @@ include:
   - gallery/works/presentation-assets/terahertz-optoelectronics.pptx
   - gallery/works/presentation-assets/terahertz-optoelectronics.svg
   - gallery/works/presentation-assets/usage.md
+  - gallery/works/ai-and-physics-research-paradigms/README.md
+  - gallery/works/ai-and-physics-research-paradigms/cover.webp
+  - gallery/works/ai-and-physics-research-paradigms/lecture.pdf
+  - gallery/works/ai-and-physics-research-paradigms/lecture.pptx
+  - gallery/works/ai-and-physics-research-paradigms/metadata.json
+  - gallery/works/ai-and-physics-research-paradigms/preview-01.webp
+  - gallery/works/ai-and-physics-research-paradigms/preview-03.webp
+  - gallery/works/ai-and-physics-research-paradigms/preview-08.webp
+  - gallery/works/ai-and-physics-research-paradigms/preview-12.webp
+  - gallery/works/ai-and-physics-research-paradigms/preview-21.webp
+  - gallery/works/ai-and-physics-research-paradigms/preview-24.webp
+  - gallery/works/ai-and-physics-research-paradigms/preview-25.webp
+  - gallery/works/ai-and-physics-research-paradigms/preview-28.webp
   - gallery/works/llm-evolution-and-applications/README.md
   - gallery/works/llm-evolution-and-applications/cover.webp
   - gallery/works/llm-evolution-and-applications/lecture.pdf
@@ -35,9 +48,13 @@ include:
   - gallery/works/llm-evolution-and-applications/preview-01.webp
   - gallery/works/llm-evolution-and-applications/preview-04.webp
   - gallery/works/llm-evolution-and-applications/preview-05.webp
-  - gallery/works/llm-evolution-and-applications/preview-08.webp
-  - gallery/works/llm-evolution-and-applications/preview-13.webp
-  - gallery/works/llm-evolution-and-applications/preview-14.webp
+  - gallery/works/llm-evolution-and-applications/preview-06.webp
+  - gallery/works/llm-evolution-and-applications/preview-07.webp
+  - gallery/works/llm-evolution-and-applications/preview-10.webp
+  - gallery/works/llm-evolution-and-applications/preview-11.webp
+  - gallery/works/llm-evolution-and-applications/preview-15.webp
+  - gallery/works/llm-evolution-and-applications/preview-16.webp
+  - gallery/works/llm-evolution-and-applications/preview-17.webp
   - gallery/works/mixt-academic-talk/README.md
   - gallery/works/mixt-academic-talk/cover.webp
   - gallery/works/mixt-academic-talk/metadata.json
@@ -146,6 +163,12 @@ include:
   - gallery/works/asks-10-graph-model/metadata.json
   - gallery/works/asks-10-graph-model/preview-01.webp
   - gallery/works/asks-10-graph-model/preview-03.webp
+  - gallery/works/asks-11-knowledge-units/README.md
+  - gallery/works/asks-11-knowledge-units/article.pdf
+  - gallery/works/asks-11-knowledge-units/cover.webp
+  - gallery/works/asks-11-knowledge-units/metadata.json
+  - gallery/works/asks-11-knowledge-units/preview-01.webp
+  - gallery/works/asks-11-knowledge-units/preview-05.webp
   - VERSION
   - pyproject.toml
   - uv.lock

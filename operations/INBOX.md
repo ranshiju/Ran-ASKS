@@ -1,12 +1,28 @@
-> **使用约束**:先读规则再操作;归类后 raw 不再修改;inbox 处理完应为空。
+> **使用约束**　按受管流程摄入，归档后不直接修改 Raw。普通材料处理完毕且没有受保护原件时，收件箱应只剩 `facts-pending.md` 和 `.gitkeep`。
 
 # Inbox（收件箱）操作规范
 
 ## 收件箱扫描范围
 
+**摄入后清理**　普通整箱 `--run` 在有成功项、精确重复项或队列为空时，清理本次扫描的材料目录和根目录。即使没有子目录，也清理根目录。单文件、恢复和重复原件清理只沿实际移走的来源文件向上检查父目录，止于 `inbox/`。只读计划、预览、仅等待处理或全部失败的批次、历史报告对账均不清扫整箱。
+
+- **材料目录**　从最深一级开始移除普通文件 `.DS_Store`，再用 `rmdir` 删除仍为空的目录。保留根目录、`facts-pending.md`、`.gitkeep`、其他隐藏文件和刚同步的材料。跳过隐藏目录、符号链接、`@eaDir` 和 `#recycle`。权限等异常输出告警，已完成的摄入保持有效。
+- **原件保护记录**　仅整箱收尾检查 `.source-retention/`，群晖可见布局使用 `source-retention/`。逐条核对记录格式、相对路径和文件名中的路径散列，仅在确认原路径缺失时移除记录。原件仍在、路径为链接、记录损坏或路径无法核实时保留。用 `rmdir` 回收空的策略目录，目录已移除或不存在时仅解除精确指向 `source-retention` 的本地兼容链接。
+- **验收**　整箱回执用 `removed_metadata` 和 `removed_directories` 列出该步实际移除项。收尾时另做一次只读检查，`inbox_remaining.permanent` 列出实际存在的常驻文件，`count` 和 `by_reason` 统计其余项，`items` 最多显示 20 条路径及原因，`omitted` 表示省略数。普通目录按内部文件或空目录计数，受保护原件单列，隐藏目录、策略目录、系统目录和链接只计入口。若 `verified=false`，查看 `unverified_paths`，不能宣称已清空。只有复查完整、其余项为零且两个常驻文件都在，才能确认物理目录符合预期。申明是否待处理另看 `fact_entries`。Finder 可能再次生成 `.DS_Store`，下次运行会再次清理。
+
 “摄入 inbox”默认递归扫描各级材料目录。只读计划、执行预览、Agent/API 分发和论文批处理共用文件发现规则。使用相对于 inbox 的路径区分不同目录下的同名材料。计划中未知格式仍逐项可见；实际提交数量以事务回执为准。
 
 隐藏项、符号链接、群晖缩略图目录 `@eaDir`、回收站 `#recycle` 和受管保留标记目录跳过。受保护原件在计划的 `retained_sources` 中单列。只有根目录的 `facts-pending.md` 进入用户申明流程。PDF 的 RIS/BibTeX 伴随文件在该 PDF 所在目录内匹配。API 论文批次只分发本轮已分类选中的路径。
+
+**逐项分域**　计划与执行共用来源分类和域判定。预热只加载首项规则。论文进入 academic。新会议和文档依次采用逐文件指定的域、显式整批域、唯一明确的标题或文档结构信号。委员会会议纪要、课程教学大纲、商业计划书和专题导言分别可指向 admin、teaching、business 和 academic。正式纪要按公文接收，速记标记单独决定来源类型。证据缺失或相互冲突时保留源文件并返回 `classification_required`。既有事务按原域恢复。
+
+混合队列可重复使用 `--subproject-for inbox/相对路径 域` 传入已确认的判断。参数只匹配本批实际发现的公开域材料，同名文件按完整路径区分。分类续跑保留指定参数。需要将判作论文的 PDF 送入非学术域时，另传同一路径的 `--as-document`。例如
+
+```bash
+python3 .scripts/ingest_inbox.py --run --output-view agent --subproject-for inbox/系务/附件.docx admin --subproject-for inbox/课程/附件.docx teaching
+```
+
+预览时，会议材料的文件名若明确给出不同日期、届次、期次或场次，跳过版本关联提示。提示只供核对，同场次的修订件仍可提示，不自动合并材料。
 
 扫描计划与执行入口共用 PDF 分类。学术正文、章节书签和生成器名称分别作为分流依据。无可读正文的扫描协议若只含 Quartz PDFContext，按普通文档接收。单文件可用 `wg.py ingest inbox/协议.pdf --subproject admin --as-document`。整批扫描可用 `ingest_inbox.py --run --subproject admin --as-document inbox/甲/协议.pdf`，重复该选项可指定多个路径。其他文件照常分类，批内各事务分别提交或恢复。
 
@@ -20,7 +36,7 @@ MHT、MHTML 经本地 MIME 主页面提取文章标题、发布日期和分段�
 
 - **对话附件或路径**：使用 `wg.py ingest <path> --keep-source --subproject <domain>`。即便原件已在 inbox，也复制成独立的受管文件后进入相同的分类、去重、Agent/API、校验与事务。原件不移动、不覆盖、不删除；只允许清理系统生成的副本。
 - **纯粘贴正文**：使用 `wg.py ingest --stdin --name <title.txt|title.md> --subproject <domain>`，将用户指定的完整正文通过标准输入传入。UTF-8 字节、BOM、换行和空白原样保留；拒绝空正文、非法编码和危险文件名。不得先摘要、纠错、润色，也不得将整个对话或 Agent 任务日志当成原文。提供给进程的是正文数据，不将正文拼接为 shell 命令；保存时不擅自追加结尾换行。
-- **来源与清理**：`inbox-intake-v1` 回执记录来源类型、原路径（纯文本无外部路径）、源名称、SHA-256、暂存位置和 `cleanup_scope=staged_copy_only`。来源日期由文档内容和既有日期契约判断，不能把对话提交时间当成文档发生时间。inbox 内原件在首次分发前登记 `inbox/.source-retention/` 的 `inbox-source-retention-v1` 持久策略；常规扫描不再把它当待清理输入，计划在 `retained_sources` 明示保留项。该策略只管理来源生命周期，不是事实证据，不进入 Raw。
+- **来源与清理**：`inbox-intake-v1` 回执记录来源类型、原路径（纯文本无外部路径）、源名称、SHA-256、暂存位置和 `cleanup_scope=staged_copy_only`。来源日期由文档内容和既有日期契约判断，不能把对话提交时间当成文档发生时间。inbox 内原件在首次分发前登记 `inbox-source-retention-v1` 持久策略（[存放与回收规则](#收件箱扫描范围)）；常规扫描不再把它当待清理输入，计划在 `retained_sources` 明示保留项。该策略只管理来源生命周期，不是事实证据，不进入 Raw。
 - **失败与恢复**：未完成的完整副本保留；复制或回执写入失败时清除本次不完整暂存物，原件不变。分类 task 的恢复命令绑定已暂存文件，不重新读取 stdin，也不扫描其他 inbox 文件；进入事务后始终经 `wg.py ingest --resume <transaction-id>` 恢复。成功清理、重复清理、旧事务恢复和后续扫描均不得删除受保护原件。原件内容后续变化不会自动解除保护。
 - **普通 inbox 不变**：用户明确要求处理现有 inbox 待处理队列时，未登记保护的普通项仍遵循原来的成功归档后清理规则。保护策略损坏或标记/标记目录为符号链接时失败关闭，不能忽略策略继续删除；保护按原件路径持续生效，不因内容变化或原路径被换成符号链接而自动解除。对话附件入口拒绝末端符号链接，须使用真实文件路径。
 
@@ -124,7 +140,7 @@ Hub 的 `backlog_count/split_backlog_count` 是未达到创建或稳定分裂门
    - 三件任一缺失 → **不清空 inbox**，定位问题修复后重验；不得传 `--cleanup` 或删除 inbox 原始文件
    - 全部齐全 → 记录回执路径后进入步骤 6
    - 成功后由统一收尾维护依次处理缩写、人物页和 Hub；直接 `--resume` 成功也必须走同一入口，并把包含完整 `graph_report`、事务号和质量状态的报告写入 `cross-domain/ingest-reports/resume-<txn>.json`。人物页只从相关 Wiki 的真实 Raw sources 建立，会议关系不会被描述成论文作者；新页同步机械来源边，人物页和被重链页面统一运行 `ingest_check --graph`，ERROR 使 maintenance 显式失败。若 inbox 仍有普通待摄入文件或非空 `facts-pending.md`，入口返回 `maintenance.status=deferred`，由最后一个完成项执行一次全局维护，禁止每篇重复扫描。文件终态见 `status`/`file_status`，维护终态见 `maintenance.status`，完整回执写 `temp/inbox-maintenance/`。类型化缩写与 Hub canonical 候选由主 Agent 批量处理，不能用维护 handoff 覆盖文件成功终态；缩写 review 同时给出 decision schema、输出路径和下一条命令，决策应用后按关联 `report_path` 对账报告与 maintenance receipt。Hub membership 的 profile/Scope/prototype embedding 必须汇总去重后批量请求；路由 margin 不足或子方向特异性不足时写带 `route-apply --transaction-id` 模板的 `hub-route-review`，已有子 Hub 的超限父 Hub写带 Scope readiness/blockers 及 `define-scope`/`redistribute` 动作的 `hub-auto-redistribute`。120 秒维护超时只返回可重试 `deferred`。
-7. 清理：普通成功项在校验通过后删除临时区并清空对应 inbox 原件（保留 `facts-pending.md` 和 `.gitkeep`）。查重前先增量协调可重建源指纹索引；paper/meeting/document 成功提交后由共享收尾登记原始 Raw 源实体，索引缺项或悬空项在下次协调修复。源指纹精确重复项须在既有路径仍位于受管 `raw/` 且 inbox/Raw 双方 SHA-256 复核一致后，写 `temp/inbox-duplicate-receipts/` 回执并移入可恢复废纸篓；复核失败不得删除。清理仅限事务拥有的副本与提取临时物；对话原件和 `inbox/.source-retention/` 持久保护标记均不在清理范围，不能因其为隐藏目录而递归删除。成功/失败阶段写入 `temp/inbox-state/<transaction-id>.json`，以便恢复。
+7. 清理：普通成功项在校验通过后删除临时区并清空对应 inbox 原件（保留 `facts-pending.md` 和 `.gitkeep`）。查重前先增量协调可重建源指纹索引；paper/meeting/document 成功提交后由共享收尾登记原始 Raw 源实体，索引缺项或悬空项在下次协调修复。源指纹精确重复项须在既有路径仍位于受管 `raw/` 且 inbox/Raw 双方 SHA-256 复核一致后，写 `temp/inbox-duplicate-receipts/` 回执并移入可恢复废纸篓；复核失败不得删除。单项事务仅清理其拥有的副本与提取临时物，保留对话原件和保护记录。整箱另按[收件箱扫描范围](#收件箱扫描范围)回收已失效的保护记录和空目录。成功/失败阶段写入 `temp/inbox-state/<transaction-id>.json`，以便恢复。
 
 **事务入口（批量/非标准场景）**：`.scripts/inbox_ingest.py plan` → 每项 `prepare` → `complete`。仅用于 `ingest_paper.py`/`ingest_document.py` 未覆盖的批量或非标准场景；常规单篇摄入走 playbook 代码驱动脚本。
 

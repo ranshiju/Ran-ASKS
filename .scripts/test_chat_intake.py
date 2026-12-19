@@ -90,6 +90,210 @@ class ChatIntakeTest(unittest.TestCase):
         self.cleanup(original)
         self.assertFalse(original.exists())
 
+    def test_nested_cleanup_only_prunes_the_archived_source_chain(self):
+        source = self.inbox / '部门' / '材料' / '通知.md'
+        source.parent.mkdir(parents=True)
+        source.write_text('original')
+        sibling = self.inbox / 'unrelated'
+        sibling.mkdir()
+        for directory in (source.parent, sibling, self.inbox):
+            (directory / '.DS_Store').write_bytes(b'Finder')
+        self.cleanup(source)
+        self.assertFalse((self.inbox / '部门').exists())
+        self.assertTrue((sibling / '.DS_Store').exists())
+        self.assertFalse((self.inbox / '.DS_Store').exists())
+        self.assertTrue(self.inbox.is_dir())
+
+    def test_empty_queue_prunes_only_empty_material_folders_on_run(self):
+        leaf = self.inbox / '资料' / '支撑材料'
+        leaf.mkdir(parents=True)
+        kept = ['.hidden', '.source-retention', 'source-retention', '@eaDir', '#recycle']
+        for name in kept:
+            (self.inbox / name / 'child').mkdir(parents=True)
+        (self.repo / 'system-tools').mkdir()
+        for name in ('.gitkeep', '.private'):
+            folder = self.inbox / ('keep' + name)
+            folder.mkdir()
+            (folder / name).write_text('keep')
+        outside = self.repo / 'outside'
+        outside.mkdir()
+        (self.inbox / 'link').symlink_to(outside, target_is_directory=True)
+        self.assertEqual(inbox_plan.build_plan(self.inbox)['items'], [])
+        for index, args in enumerate(([], ['--run'], ['--run'])):
+            stdout = io.StringIO()
+            with patch.object(sys, 'argv', ['ingest_inbox.py', *args]), contextlib.redirect_stdout(stdout):
+                intake.main()
+            if not args:
+                self.assertTrue(leaf.exists())
+                continue
+            payload = json.loads(stdout.getvalue())
+            self.assertEqual(payload['status'], 'completed')
+            expected = ['inbox/资料/支撑材料', 'inbox/资料'] if index == 1 else []
+            self.assertEqual(payload.get('removed_directories', []), expected)
+            self.assertFalse(leaf.parent.exists())
+        self.assertTrue(outside.is_dir())
+        self.assertTrue((self.inbox / 'link').is_symlink())
+        for name in kept:
+            self.assertTrue((self.inbox / name / 'child').is_dir())
+        for name in ('.gitkeep', '.private'):
+            self.assertEqual((self.inbox / ('keep' + name) / name).read_text(), 'keep')
+
+    def test_drive_cleanup_leaves_only_the_two_permanent_files(self):
+        (self.repo / 'system-tools').mkdir()
+        for name in ('.gitkeep', 'facts-pending.md'):
+            (self.inbox / name).write_bytes(b'unchanged')
+        leaf = self.inbox / 'materials' / 'nested'
+        leaf.mkdir(parents=True)
+        policy.retain_original(self.repo, leaf / 'old.bib')
+        directory = self.inbox / 'source-retention'
+        marker = next(directory.glob('*.json'))
+        link = self.inbox / '.source-retention'
+        link.symlink_to(directory.name, target_is_directory=True)
+        for folder in (self.inbox, leaf.parent, leaf, directory):
+            (folder / '.DS_Store').write_bytes(b'Finder')
+        before = set(self.inbox.rglob('*'))
+        for args in ([], ['--run'], ['--run', '--output-view', 'agent']):
+            stdout = io.StringIO()
+            with patch.object(sys, 'argv', ['ingest_inbox.py', *args]), contextlib.redirect_stdout(stdout):
+                intake.main()
+            if not args:
+                self.assertEqual(set(self.inbox.rglob('*')), before)
+                continue
+            result = json.loads(stdout.getvalue())
+            self.assertEqual(result['status'], 'completed')
+            if len(args) == 1:
+                self.assertEqual(result['removed_directories'],
+                                 ['inbox/materials/nested', 'inbox/materials', 'inbox/source-retention'])
+                self.assertEqual(len(result['removed_metadata']), 6)
+                self.assertIn(str(marker.relative_to(self.repo)), result['removed_metadata'])
+                self.assertIn('inbox/.source-retention', result['removed_metadata'])
+            else:
+                self.assertNotIn('removed_directories', result)
+                self.assertNotIn('removed_metadata', result)
+            remaining = result['inbox_remaining']
+            self.assertTrue(remaining['verified'])
+            self.assertEqual(remaining['permanent'], ['.gitkeep', 'facts-pending.md'])
+            self.assertEqual(remaining['count'], 0)
+            self.assertEqual({p.name: p.read_bytes() for p in self.inbox.iterdir()},
+                             {'.gitkeep': b'unchanged', 'facts-pending.md': b'unchanged'})
+
+    def test_cleanup_retains_live_reappeared_and_unverifiable_policies(self):
+        original = self.original(in_inbox=True)
+        missing = self.inbox / 'old.bib'
+        linked = self.inbox / 'dangling.txt'
+        arrived = self.inbox / 'new.md'
+        for path in (original, missing, linked, arrived):
+            policy.retain_original(self.repo, path)
+        linked.symlink_to(self.repo / 'missing')
+        tracked = self.inbox / '.source-retention'
+        bad = tracked / ('a' * 64 + '.json')
+        bad.write_text('{}')
+        mismatch = tracked / ('b' * 64 + '.json')
+        mismatch.write_bytes((tracked / policy._marker_name(missing.name)).read_bytes())
+        unrelated = tracked / 'do-not-touch'
+        unrelated.write_text('unrelated')
+        dirs = []
+        self.assertEqual(intake.scan_inbox(directories=dirs), [])
+        arrived.write_text('synced after discovery')
+        original.write_text('edited')
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            result = policy.cleanup_scanned_inbox(self.repo, dirs)
+        self.assertIn('保留标记未清理', stderr.getvalue())
+        self.assertEqual(len(result['removed_metadata']), 1)
+        self.assertFalse(policy.is_retained(self.repo, missing))
+        for path in (original, arrived, linked):
+            self.assertTrue(policy.is_retained(self.repo, path))
+        self.assertTrue(linked.is_symlink())
+        self.assertEqual(arrived.read_text(), 'synced after discovery')
+        self.assertTrue(all(p.exists() for p in (bad, mismatch, unrelated)))
+
+    def test_cleanup_never_follows_metadata_or_nonstandard_drive_links(self):
+        (self.repo / 'system-tools').mkdir()
+        outside = self.repo / 'outside'
+        outside.mkdir()
+        target = outside / '.DS_Store'
+        target.write_text('keep')
+        (self.inbox / '.DS_Store').symlink_to(target)
+        link = self.inbox / '.source-retention'
+        link.symlink_to(outside, target_is_directory=True)
+        marker_dir = self.inbox / 'source-retention'
+        marker_dir.symlink_to(outside, target_is_directory=True)
+        self.assertEqual(policy.cleanup_scanned_inbox(self.repo, []), {})
+        marker_dir.unlink()
+        self.assertEqual(policy.cleanup_scanned_inbox(self.repo, []), {})
+        self.assertTrue(link.is_symlink())
+        self.assertTrue((self.inbox / '.DS_Store').is_symlink())
+        self.assertEqual(target.read_text(), 'keep')
+
+    def test_unsuccessful_queue_does_not_clean_up_or_drop_policies(self):
+        source = self.original(in_inbox=True)
+        (self.inbox / '.DS_Store').write_bytes(b'Finder')
+        policy.retain_original(self.repo, self.inbox / 'old.bib')
+        before = set(self.inbox.rglob('*'))
+        for status in ('failed', 'prepared'):
+            process = types.SimpleNamespace(returncode=int(status == 'failed'),
+                stdout=json.dumps({'status': status, 'transaction_id': 'pending'}), stderr='')
+            with patch.object(sys, 'argv', ['ingest_inbox.py', '--run', '--subproject', 'admin']), \
+                    patch.object(intake.subprocess, 'run', return_value=process), \
+                    patch.object(intake, 'run_post_ingest_maintenance', return_value={'status': 'no_action'}), \
+                    patch.object(intake.inbox_state, 'load', return_value=None), \
+                    contextlib.redirect_stdout(io.StringIO()) as stdout:
+                with self.assertRaises(SystemExit) if status == 'failed' else contextlib.nullcontext():
+                    intake.main()
+            self.assertEqual(json.loads(stdout.getvalue())['status'], status)
+            self.assertEqual(set(self.inbox.rglob('*')), before)
+            self.assertTrue(source.is_file())
+
+    def test_remaining_summary_is_bounded_and_distinguishes_missing_evidence(self):
+        original = self.original(in_inbox=True)
+        policy.retain_original(self.repo, original)
+        for name in ('late.md', 'failed.md', '.partial'):
+            (self.inbox / name).write_text('keep')
+        (self.inbox / 'empty').mkdir()
+        (self.inbox / 'link').symlink_to(self.repo)
+        summary = policy.remaining_summary(self.repo, [{'file': 'failed.md', 'status': 'failed'}], limit=2)
+        self.assertTrue(summary['verified'])
+        self.assertEqual(summary['count'], 7)
+        self.assertEqual(summary['omitted'], 5)
+        self.assertEqual(len(summary['items']), 2)
+        self.assertEqual(summary['by_reason'], dict(protected_original=1, retention_directory=1,
+                         failed=1, hidden_or_system=1, empty_directory=1, symlink=1, unprocessed_or_new=1))
+        with patch.object(policy.os, 'listdir', side_effect=PermissionError('denied')):
+            failed = policy.remaining_summary(self.repo, [])
+        self.assertFalse(failed['verified'])
+        self.assertEqual(failed['unverified_paths'], ['.'])
+        self.assertTrue(original.is_file())
+
+    def test_cleanup_rechecks_replaced_parent_and_late_arrivals(self):
+        leaf = self.inbox / 'original' / 'leaf'
+        leaf.mkdir(parents=True)
+        late = self.inbox / 'late'
+        late.mkdir()
+        directories = []
+        self.assertEqual(intake.scan_inbox(directories=directories), [])
+        outside = self.repo / 'outside'
+        (leaf / '.DS_Store').write_text('outside')
+        leaf.parent.rename(outside)
+        leaf.parent.symlink_to(outside, target_is_directory=True)
+        (late / 'new.md').write_text('just arrived')
+        self.assertEqual(policy.prune_empty_directories(self.repo, directories + [
+            self.inbox, outside / 'leaf', self.inbox / '..' / 'outside' / 'leaf']), [])
+        self.assertEqual((outside / 'leaf' / '.DS_Store').read_text(), 'outside')
+        self.assertTrue(leaf.parent.is_symlink())
+        self.assertTrue((late / 'new.md').is_file())
+
+    def test_prune_permission_error_does_not_reopen_committed_source_cleanup(self):
+        source = self.inbox / 'busy' / 'item.md'
+        source.parent.mkdir()
+        source.write_text('archived')
+        stderr = io.StringIO()
+        with patch.object(policy, '_rmdir_below', side_effect=PermissionError('busy')), \
+                contextlib.redirect_stderr(stderr):
+            self.cleanup(source)
+        self.assertIn('busy', stderr.getvalue())
+        self.assertTrue(source.parent.is_dir())
+        self.assertFalse(source.exists())
+
     def test_verbatim_text_preserves_utf8_bom_crlf_and_trailing_whitespace(self):
         content = '\ufeff# 原文\r\n\r\n甲  乙\t \r\n\n'.encode('utf-8')
         staged, receipt = intake.stage_chat_input(content=content, import_name='原文.md')

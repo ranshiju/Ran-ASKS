@@ -233,6 +233,7 @@ def test_facts_pending_run_returns_agent_task_without_raw_write():
                 "- [2026-09-05] **Bob belongs to Lab C.** {: #fact-bob-lab-c-20260905}\n"
             )
             facts.write_text(original_text, encoding="utf-8")
+            (inbox / "empty").mkdir()
             module.REPO = root
             module.INBOX = inbox
             module.sf.ensure_index = lambda: None
@@ -253,6 +254,7 @@ def test_facts_pending_run_returns_agent_task_without_raw_write():
             assert payload["files"][0]["write_to"].endswith("proposal.json")
             assert payload["files"][0]["agent_task"]["schema"] == "agent-task-v1"
             assert facts.read_text(encoding="utf-8") == original_text
+            assert (inbox / "empty").is_dir()
             assert not (root / "cross-domain" / "raw").exists()
     finally:
         module.REPO, module.INBOX, module.sf.ensure_index, sys.argv = originals
@@ -275,6 +277,8 @@ def test_agent_run_directly_dispatches_without_importing_dsh(fail_publication=Fa
             nested = inbox / "archive" / source.name
             nested.parent.mkdir()
             nested.write_text("A separate notice.")
+            (inbox / "stale").mkdir()
+            (inbox / "stale" / ".DS_Store").write_bytes(b"Finder")
             module.REPO = root
             module.INBOX = inbox
             module.sf.ensure_index = lambda: None
@@ -311,6 +315,9 @@ def test_agent_run_directly_dispatches_without_importing_dsh(fail_publication=Fa
                 module.main()
 
             payload = json.loads(stdout.getvalue().splitlines()[-1])
+            assert not (inbox / "stale").exists() and nested.exists()
+            assert payload["removed_directories"] == ["inbox/stale"]
+            assert payload["removed_metadata"] == ["inbox/stale/.DS_Store"]
             if fail_publication:
                 assert payload["file_status"] == "completed"
                 assert payload["failed"] == 0
@@ -373,8 +380,10 @@ def test_api_run_uses_dsh_loop_without_direct_dispatch():
             inbox = root / "inbox"
             inbox.mkdir()
             (inbox / "notice.md").write_text(
-                "Routine administrative notice.\n", encoding="utf-8"
+                "院务会会议纪要\n", encoding="utf-8"
             )
+            (inbox / ".DS_Store").write_bytes(b"Finder")
+            (inbox / "课程教学大纲.md").write_text("量子力学")
             module.REPO = root
             module.INBOX = inbox
             module.sf.ensure_index = lambda: None
@@ -390,7 +399,7 @@ def test_api_run_uses_dsh_loop_without_direct_dispatch():
             fake_module = types.ModuleType("dsh.agent_loop")
             fake_module.IngestAgentLoop = FakeLoop
             sys.modules["dsh.agent_loop"] = fake_module
-            sys.argv = ["ingest_inbox.py", "--run", "--subproject", "admin"]
+            sys.argv = ["ingest_inbox.py", "--run"]
             stdout = io.StringIO()
             with contextlib.redirect_stdout(stdout):
                 module.main()
@@ -399,8 +408,14 @@ def test_api_run_uses_dsh_loop_without_direct_dispatch():
             report = json.loads((root / payload["report_path"]).read_text(encoding="utf-8"))
             assert payload["status"] == "completed"
             assert report["backend"] == "api"
+            assert report["removed_metadata"] == payload["removed_metadata"] == ["inbox/.DS_Store"]
+            assert not (inbox / ".DS_Store").exists()
             assert report["dsh_log"].startswith("temp/inbox-dsh/")
             assert ("init", "api") in calls
+            assert {c[2]["file"]: c[2]["subproject"] for c in calls if c[0] == "execute"} == {
+                "inbox/notice.md": "admin", "inbox/课程教学大纲.md": "teaching"}
+            assert report["inbox_remaining"] == payload["inbox_remaining"]
+            assert payload["inbox_remaining"]["by_reason"] == {"still_present": 2}
             assert (
                 "execute", "ingest_document_file",
                 {
@@ -533,7 +548,7 @@ def test_agent_low_confidence_classification_is_one_batch_task():
                 return original_import(name, *args, **kwargs)
 
             builtins.__import__ = reject_dsh_import
-            sys.argv = ["ingest_inbox.py", "--run", "--subproject", "admin"]
+            sys.argv = ["ingest_inbox.py", "--run", "--subproject-for", "inbox/agenda.txt", "admin"]
             stdout = io.StringIO()
             with contextlib.redirect_stdout(stdout):
                 module.main()
@@ -553,6 +568,8 @@ def test_agent_low_confidence_classification_is_one_batch_task():
             ]
             assert len(task["outputs"]) == 1
             assert "--classification-file" in task["commands"]["resume"]
+            assert "--subproject-for inbox/agenda.txt admin" in task["commands"]["resume"]
+            assert "--subproject academic" not in task["commands"]["resume"]
             template = task["protocol"]["template"]
             assert [item["file"] for item in template["decisions"]] == [
                 "inbox/agenda.txt", "inbox/attendees.txt",
@@ -576,12 +593,13 @@ def test_exact_duplicate_cleanup_reverifies_and_writes_receipt():
     try:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "inbox" / "duplicate.pdf"
+            source = root / "inbox" / "dir" / "sub" / "duplicate.pdf"
             raw = root / "academic" / "raw" / "references" / "paper" / "paper.pdf"
             source.parent.mkdir(parents=True)
             raw.parent.mkdir(parents=True)
             content = b"identical-pdf"
             source.write_bytes(content)
+            (source.parent / ".DS_Store").write_bytes(b"Finder")
             raw.write_bytes(content)
             expected_hash = hashlib.sha256(content).hexdigest()
             trashed = root / "recoverable-trash" / source.name
@@ -599,7 +617,8 @@ def test_exact_duplicate_cleanup_reverifies_and_writes_receipt():
             receipt = json.loads(
                 (root / cleanup["receipt_path"]).read_text(encoding="utf-8")
             )
-            assert not source.exists()
+            assert not source.parent.parent.exists() and (root / "inbox").is_dir()
+            assert receipt["removed_directories"] == ["inbox/dir/sub", "inbox/dir"]
             assert trashed.read_bytes() == content
             assert raw.read_bytes() == content
             assert receipt["status"] == "trashed"
@@ -2393,7 +2412,75 @@ def test_pending_inbox_publishes_deferred_parent_without_scanning():
             publish.assert_called_once()
 
 
+def test_meeting_hints_require_compatible_session_identity():
+    def hints(left, right):
+        return module._relation_hints([(Path(name), "document", name) for name in (left, right)])
+
+    assert not hints("纪要-学术委员会-20261104.docx", "纪要-学术委员会-20261119.docx")
+    assert not hints("委员会-会议-第5次.md", "委员会-会议-第6次-修订.md")
+    assert not hints("会议纪要-2026年11月4日.md", "会议纪要-2026-11-19-补充.md")
+    assert hints("会议纪要-20261104.md", "会议纪要-2026-11-04-补充.md")
+    assert hints("项目-合同.md", "项目-合同-盖章.md")
+
+
+def test_mixed_document_domains_and_explicit_routing():
+    with tempfile.TemporaryDirectory() as directory, contextlib.ExitStack() as stack:
+        root = Path(directory).resolve()
+        inbox = root / "inbox"
+        (inbox / "nested").mkdir(parents=True)
+        files = {"纪要.md": "第十二届学术（学位）委员会\n第5次会议纪要",
+                 "课程教学大纲.md": "课程说明", "商业计划书.md": "市场分析",
+                 "专题导言.md": "专题导言", "nested/纪要.md": "材料", "待定.md": "材料"}
+        for name, body in files.items():
+            (inbox / name).write_text(body, encoding="utf-8")
+        for obj, key, value in ((module, "REPO", root), (module, "INBOX", inbox),
+                                (module.inbox_plan, "REPO", root)):
+            stack.enter_context(patch.object(obj, key, value))
+        stack.enter_context(patch.object(module.agent_task, "ingest_backend", return_value="agent"))
+        stack.enter_context(patch.object(module.sf, "ensure_index", return_value=None))
+        stack.enter_context(patch.object(module.sf, "lookup_exact", return_value=None))
+        stack.enter_context(patch.object(module.inbox_state, "find_resumable_transaction", return_value=None))
+        stack.enter_context(patch.object(module, "run_post_ingest_maintenance", return_value={"status": "no_action"}))
+        plan = module.inbox_plan.build_plan(inbox)
+        expected = {"纪要.md": "admin", "课程教学大纲.md": "teaching",
+                    "商业计划书.md": "business", "专题导言.md": "academic"}
+        assert {x["path"][6:]: x["subproject"] for x in plan["items"] if x["subproject"]} == expected
+        calls = {}
+        def run(cmd, **kwargs):
+            name = cmd[cmd.index("--file") + 1].removeprefix("inbox/")
+            calls[name] = cmd[cmd.index("--subproject") + 1]
+            if calls[name] == "academic":
+                assert cmd[cmd.index("--document-type") + 1] == "editorial"
+            return types.SimpleNamespace(stdout='{"status":"completed"}', stderr="", returncode=0)
+        stack.enter_context(patch.object(module.subprocess, "run", side_effect=run))
+        def invoke(*args):
+            with patch.object(sys, "argv", ["ingest_inbox.py", "--run", *args]), contextlib.redirect_stdout(io.StringIO()) as out:
+                module.main()
+            return json.loads(out.getvalue())
+        payload = invoke("--subproject-for", "inbox/nested/纪要.md", "teaching")
+        assert calls == {**expected, "nested/纪要.md": "teaching"}
+        assert payload["status"] == "classification_required"
+        assert payload["inbox_remaining"]["by_reason"]["classification_required"] == 1
+        assert next(x for x in payload["items"] if x["file"] == "待定.md")["next_action"] == "rerun_with_subproject"
+        calls.clear()
+        invoke("--subproject", "admin", "--subproject-for", "inbox/纪要.md", "business")
+        assert calls == {k: "business" if k == "纪要.md" else "admin" for k in files}
+        calls.clear()
+        for args in (["inbox/missing.md", "admin"], ["inbox/纪要.md", "private"],
+                     ["inbox/纪要.md", "admin", "--subproject-for", "inbox/纪要.md", "teaching"]):
+            with contextlib.redirect_stderr(io.StringIO()):
+                try:
+                    invoke("--subproject-for", *args)
+                except SystemExit as exc:
+                    assert exc.code == 2
+                else:
+                    raise AssertionError("invalid route accepted")
+        assert not calls
+
+
 def main():
+    test_meeting_hints_require_compatible_session_identity()
+    test_mixed_document_domains_and_explicit_routing()
     test_pending_inbox_publishes_deferred_parent_without_scanning()
     test_resume_replaces_uncovered_receipt_and_reuses_covered_publication()
     test_partial_batch_defers_all_maintenance()

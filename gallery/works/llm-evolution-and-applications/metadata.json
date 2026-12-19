@@ -4,9 +4,9 @@
   "title": "大语言模型的演进与应用",
   "kind": "teaching-slides",
   "language": "zh-CN",
-  "edition": 1,
+  "edition": 3,
   "selected_on": "2026-12-14",
-  "slide_count": 14,
+  "slide_count": 17,
   "canvas_mm": [
     338.6658,
     190.5
@@ -49,71 +49,102 @@
     },
     {
       "url": "https://github.com/ranshiju/Ran-ASKS"
+    },
+    {
+      "url": "https://huggingface.co/Jiwawa/Jiwawa1.2-3B"
+    },
+    {
+      "url": "https://huggingface.co/spaces/Jiwawa/Jiwawa1.2-Blog-zh"
     }
   ],
   "related_works": [
+    "ai-and-physics-research-paradigms",
     "mpe-academic-talk",
     "mpe-science-poster",
     "asks-04-tokens-llms-agents"
   ],
   "rights": "../../RIGHTS.md",
   "files": {
-    "README.md": "05672249fa5aa5e2e5878d14eb35ae74fe91d978c8a893fb208f41bd0fa03503",
-    "cover.webp": "a2c84c50c608badb0f0f8a161971235f22fe53b9b314d7fd4085a7de44da7349",
-    "lecture.pdf": "e469253379da2044f3ff8aaae7caf2e1298c70c9f98a14be2f8b6ca3f3cdab90",
-    "lecture.pptx": "629ddb2d1bcfcbeda44b11dc2b1fbc67f6c6abf18e8a90e5c24080f1edc41722",
-    "preview-01.webp": "cc9fb757f7dcd539e16ebb3d147fb3529a09f3a0778d4c258dace0355425badf",
-    "preview-04.webp": "6ff37e4635175a62eb7db5c1d67faaef8a5ad5c630dd6a456ba1b0ce0998b116",
-    "preview-05.webp": "b96a1fae9abb1fb28621fa3b6d58c0c91f8792b132222c4097846ca42b21901a",
-    "preview-08.webp": "67993692b3490da79d9f8791844deabffff7af0b095c28411db6ea2484444f28",
-    "preview-13.webp": "bf23c1f6c319555b5b9c689a339495b361843d7164ce74025a27c92619f0ee91",
-    "preview-14.webp": "6d6c2b003cb3d9c9037fb06c7d7895ed17f821bd94139894c9545ce4b4b2ae43"
+    "README.md": "da62cb48b2907845aab0948e58194f6e4b24cc0f32e66825580c1bfe1f77170e",
+    "cover.webp": "21f6e1e04b8f7013bfe0281c2eff3e838b92c6a345c6eacc8f6b69479b051b6e",
+    "lecture.pdf": "ffa83571852ec36563d00f200eb265cd86bb5551b9910e8a570d4a6e7f4a24f6",
+    "lecture.pptx": "51e1e9ed992512f0c5c3aafe4e79354186aae2fe1868bdb28ff82fe6de793b27",
+    "preview-01.webp": "1b918afeb042dfc132ff636e6aecb359ca78ca28edaf45dd149c93846fbf0a6f",
+    "preview-04.webp": "6b2d9e4387bccb8e58aa41a2e0567f79070909d36d26405c9d70af625d78aa5b",
+    "preview-05.webp": "6bd2708c517c77d02b60fc9102533cc80ac93202aec43e97507655488bc9f55d",
+    "preview-06.webp": "e7a12bd5ebfba20b6e8beaec97f3f618d8baad67677dedfdeb08de0b98ad70b9",
+    "preview-07.webp": "cef749df28ee40f12a42f5faab0a26a732f3577263f56b4fbe045cc686252fbb",
+    "preview-10.webp": "819c91c850bffe42037b31059ff182b3d6d1d313740ed20c2d939b9c8413c4fd",
+    "preview-11.webp": "6b329206f9f28507d4ea0e3b7123b831dc05e2c1633466993c72b1780a964898",
+    "preview-15.webp": "4ae8723937169009ac50ffe39595e5ff5bb1b2b6db0c55700d169ceece478f11",
+    "preview-16.webp": "e49bd1a259d87e390052632d7c9dfc077a77cb17fad69d947164bd623a22f536",
+    "preview-17.webp": "273b2aa0136904c051b894c5bd5459afed4a7639392cf72eb9f99b2a7b1d1112"
   },
   "presentation": {
     "name": "大语言模型的演进与应用",
     "name_en": "The Evolution and Applications of Large Language Models",
-    "summary": "从预测下一个词到让 Agent 分析小车运动，再用单摆计时追问一个关键问题。算对了周期差，能否在实验报告里写下“我们测得”？",
+    "summary": "从小车的运动记录出发，看大语言模型如何利用上下文、遵循指令并调用工具。再用“吉娃娃”的数学评测和单摆实验，讨论如何核验答案、积累证据，让模型与知识系统协同工作。",
     "type_label": "教学课件",
-    "format_label": "14 页 · 中文 · 16:9 · PPTX / PDF",
+    "format_label": "17 页 · 中文 · 16:9 · PPTX / PDF",
     "audience": "已学过 AI 通识课程的物理专业大一学生",
     "cover": "cover.webp",
     "preview": "preview-01.webp",
     "previews": [
       {
         "file": "preview-01.webp",
-        "label": "第 1 页 · 从续写到调用绘图工具",
+        "label": "第 1 页 · 从预测下一个词元到调用绘图工具",
         "document": "lecture.pdf"
       },
       {
         "file": "preview-04.webp",
-        "label": "第 4 页 · 判断小车的平均加速度，哪个回答更好？",
+        "label": "第 4 页 · 指令遵循能力与人类偏好对齐",
         "document": "lecture.pdf"
       },
       {
         "file": "preview-05.webp",
-        "label": "第 5 页 · 让 Agent 读表、绘图，判断转向区间",
+        "label": "第 5 页 · 工具调用能力与智能体决策",
         "document": "lecture.pdf"
       },
       {
-        "file": "preview-08.webp",
-        "label": "第 8 页 · 算对了周期差，就能写成“我们测得”吗？",
+        "file": "preview-06.webp",
+        "label": "第 6 页 · 吉娃娃的模型压缩与工具增强推理",
         "document": "lecture.pdf"
       },
       {
-        "file": "preview-13.webp",
-        "label": "第 13 页 · 从一条错题笔记积累到研究论文",
+        "file": "preview-07.webp",
+        "label": "第 7 页 · 正确率提高了，原来答对的题还都对吗？",
         "document": "lecture.pdf"
       },
       {
-        "file": "preview-14.webp",
-        "label": "第 14 页 · 从今天到未来研究，怎样用证据作判断？",
+        "file": "preview-10.webp",
+        "label": "第 10 页 · 算对了周期差，就能写成“我们测得”吗？",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-11.webp",
+        "label": "第 11 页 · 上下文工程与检索增强生成",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-15.webp",
+        "label": "第 15 页 · 个人知识系统与终身学习",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-16.webp",
+        "label": "第 16 页 · 大语言模型与知识系统的协同演进",
+        "document": "lecture.pdf"
+      },
+      {
+        "file": "preview-17.webp",
+        "label": "第 17 页 · 从模型能力到科学判断",
         "document": "lecture.pdf"
       }
     ],
     "downloads": [
       {
         "file": "lecture.pdf",
-        "label": "阅读完整课件 PDF · 14 页"
+        "label": "阅读完整课件 PDF · 17 页"
       },
       {
         "file": "lecture.pptx",
@@ -123,20 +154,21 @@
     "capability_uses": [
       {
         "id": "presentation",
-        "text": "用小车运动串起语言模型的演进、指令训练和工具调用，再用单摆计时区分计算结果与实验证据。第 8 页留出课堂投票和揭示答案的时间。"
+        "text": "用同一组小车记录区分指令遵循、工具调用与智能体决策。第 16 页用双线汇合图展示模型能力与外部知识系统怎样相互配合。"
       },
       {
         "id": "illustration",
-        "text": "封面以生成的纸页图像作背景，将候选词、位置表和可编辑的散点图放在一起，让学生对照模型续写与工具计算。"
+        "text": "把封面纸页、输入表和可编辑的散点图组合起来，在第 6 页为“吉娃娃”绘制课堂插画并配上实测数据。"
       },
       {
         "id": "visual-qa",
-        "text": "由定稿导出 14 页 PDF，逐页核对中文正文和画面比例，检查图表、页面布局和代表页预览。"
+        "text": "核对 17 页 PDF 的正文和画幅，检查第 6 页模型链接及第 15 页速度图的返回目标。"
       }
     ],
-    "prompt": "请为已经使用过大语言模型的物理专业大一学生制作一份中文教学课件。先沿模型发展讲清续写、预训练和指令学习，再用同一组小车记录对比对话和 Agent 工具调用。设计一次让学生辨认模拟数据与实测证据的课堂互动，进而介绍知识系统如何保存出处和修订。最后把核对依据、检验工具和提出可检验的研究问题串成一条学习时间线。保留可编辑图表、讲者备注和来源，导出 PPTX 与 PDF。",
-    "source_note": "《人工智能导论 A》课程讲义。第 11 页的图谱规模为 2026 年 12 月 13 日某一工作区的统计，扩散模型图例出自 Jay Alammar 的 The Illustrated Stable Diffusion。第 12 页展示同一项量子态制备研究的两种讲解方式。",
+    "prompt": "请为已经使用过大语言模型的物理专业大一学生制作一份中文教学课件。先沿模型发展讲清续写、预训练和指令学习，再用同一组小车记录对比对话和 Agent 工具调用。用一个真实的开源模型展示调用工具前后的评测差异。设计一次让学生辨认模拟数据与实测证据的课堂互动，进而介绍知识系统如何保存出处和修订。用双线汇合图回顾模型能力与知识系统的演进，标出取回证据和保存订正的方向。最后把核对依据、检验工具和提出可检验的研究问题串成一条学习时间线。保留可编辑图表、讲者备注和来源，导出 PPTX 与 PDF。",
+    "source_note": "《人工智能导论 A》课程讲义。第 6 页的参数量和数学评测来自 Jiwawa1.2-3B 开源新闻稿。两组正确率比较同一成品模型在不同工具条件下的表现。第 13 页的图谱规模为 2026 年 12 月 13 日单个工作区的统计，扩散图例出自 Jay Alammar 的 The Illustrated Stable Diffusion。",
     "credit": "冉仕举 · 首都师范大学物理与光电工程学院。作者与 ASKS 协作制作。",
-    "boundary": "小车记录和单摆计时均为教学示例。第 8 页在 PowerPoint 放映时可单击揭示答案，PDF 直接显示完整内容。第 13 页可点击速度图返回第 5 页。"
-  }
+    "boundary": "小车记录和单摆计时为教学示例。第 7 页的四题对照是课堂推演。第 4、7、10 页在 PowerPoint 放映时单击揭示答案，PDF 展示完整内容。第 15 页可点击速度图返回第 5 页。"
+  },
+  "updated_on": "2026-12-15"
 }

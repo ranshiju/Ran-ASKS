@@ -588,7 +588,7 @@ nodes:
   presentation_state:
     path: .scripts/presentation_state.py
     kind: implementation
-    role: shared-presentation-versioned-state-transactions-explicit-layout-selection-source-snapshots-approval-lock-and-agent-task-cli
+    role: shared-presentation-versioned-state-transactions-teaching-focus-explicit-layout-selection-source-snapshots-approval-lock-and-agent-task-cli
   presentation_render:
     path: .scripts/presentation_render.py
     kind: implementation
@@ -596,7 +596,7 @@ nodes:
   presentation_delivery:
     path: .scripts/presentation_delivery.py
     kind: implementation
-    role: shared-local-deck-export-scoped-api-form-review-and-agent-evidence-redaction-transactions
+    role: shared-local-deck-export-readonly-title-outline-preview-comparison-scoped-api-form-review-and-agent-evidence-redaction-transactions
   presentation_delivery_test:
     path: .scripts/test_presentation_delivery.py
     kind: test
@@ -1569,7 +1569,7 @@ nodes:
   inbox_source_policy:
     path: .scripts/inbox_source_policy.py
     kind: implementation
-    role: shared-persistent-chat-original-retention-policy-for-scans-and-cleanup
+    role: shared-inbox-original-retention-verified-metadata-and-empty-directory-cleanup
   chat_intake_test:
     path: .scripts/test_chat_intake.py
     kind: test
@@ -1577,7 +1577,7 @@ nodes:
   inbox_plan:
     path: .scripts/inbox_plan.py
     kind: implementation
-    role: shared-recursive-inbox-discovery-pdf-classification-and-intake-planning
+    role: shared-recursive-inbox-discovery-source-classification-and-per-file-domain-routing
   inbox_state:
     path: .scripts/inbox_state.py
     kind: implementation
@@ -3067,6 +3067,9 @@ edges:
 - - presentation_delivery
   - uses
   - presentation_render
+- - presentation_delivery
+  - uses
+  - pptx_structure
 - - presentation_delivery
   - uses
   - agent_task
@@ -4576,6 +4579,9 @@ edges:
 - - ingest_pipeline
   - uses
   - inbox_source_policy
+- - inbox_ingest
+  - uses
+  - inbox_source_policy
 - - inbox_plan
   - uses
   - inbox_source_policy
@@ -5194,7 +5200,8 @@ capabilities:
     - Agent按表达任务主动考虑图文结合，先确定图要解释的关系和图文分工，再选择示意图、框图、原图等形式及素材复用、原生绘制或既有API作图路径。用户指定报告时先匹配其背景、动机和证据页，按受众选择整页换风格或局部复用；需要另选版式时查模板库及已摄入PPT来源；分类模板用use，Raw原页用extract后适配，保留来源。图型与工具由内容和质量效率决定，API沿已有选择/授权及公开输入边界；不以配图数量或API通过代替表达设计与用户验收。
     - 创作接续先核对当前落盘文件和历史回执哈希，保留用户修订并比较真实段落、几何和字体；旧预览不代表新文件。按用户字体约定写入中西文字体槽并区分请求字体与实际渲染，具体字号/位置不自动推广为通用规则；不新增默认审核或批准阶段。
     - 封面先确定一个核心记忆点及图中对象/位置/连接的科学含义，再选原图、原生示意或API位图。真实生图按需组合illustration的raster路径，有限图元API与位图生成分别说明；文字和精确关系优先原生控制。复用用户最新文件与已选素材，局部位置修订优先重排，按实际缺陷决定重生成；制作期检查核对语义与整页效果，不以API通过替代科学判断或用户接受。
-    - 教学课件由宿主结合受众、核心知识、页间承接和可见证据选择版式与图件。逐页 prepare 从已提交的计划和当前页序提供相邻教学任务，语义判断由 Agent 完成。
+    - 教学课件先连读标题梳理知识主线。讲授页优先点明专业术语与核心关系，案例和判断页可突出兴趣点或疑问，讲清对应概念与依据。总结按知识关系选图，分清技术回顾与学习启发。shared 的逐页 prepare 按当前页序提供计划中的可选标题重点、实际标题和相邻任务。宿主结合受众与页间承接选择图件和版式。
+    - 学术报告和学术讲座的页标题直接点明本页核心内容，避免设问和含蓄引导。概念页写概念或关系，方法页写方法及用途，结果页写有证据支持的发现及适用范围。新建、复用和修订时分段连读标题，再连读各段交界。必要时点出前页留下的困难、本页的用途或比较基准，保留已经清楚的标题。学术 prepare 提供整场任务与标题及相邻内容路径，合稿可用 title-outline。全场总结回扣开场，用各部分的共同思路和证据说明听众能带走什么。
     - shared的design prepare新页保持layout_id未选择并指向创作规范，沿原validator拒绝空布局；已有设计原样接续，不自动选择模板、不新增语义判分或远程调用。
     - 宿主 Agent 负责语义规划、设计和用户交互；思路讨论或全自动规划时，按实际内容确定重要科学问题在一页或多页的引入位置，不固定页码或顺序。学术背景建立动机与重要性，每页选定主职责；经典背景与本文结果按阅读依赖分工，核心结果先行、重复内容合并，总结回扣贡献与收益。关键文献和原图就近支撑论点，影响力指标按需核验并标来源日期，强主张明确行为与基准；准确归属相关研究，按方法实际构造概括对照，用受众熟悉概念解释本文具体推进，区分等价与结构借鉴。核心信息置于视觉主位，影响理解的条件就近说明，其余细节留备注或相关页；交付前自主修正已能判断的问题，沿用户所选制作方式推进。shared 程序只做机械工作，Agent 路径不导入 DSH 或隐式调用远程模型。
     - 单篇论文制作开始时说明并选择全自动、讨论后整套生成、讨论后逐页生成；宿主记录模式与真实授权，按所选方式推进。逐页模式一步一页并待用户接受后继续；整套模式保留制作期校验并导出待用户验收成品，生成授权与预览接受分别记录。
@@ -6490,6 +6497,8 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   presentation_delivery:
     preconditions:
+    - title-outline 只读本地 PPTX，按实际页序提供标题及识别依据，标出隐藏页与待确认项。学术主线、过渡和总结由宿主结合正文判断
+    - compare-previews 只读两份本地 PDF，按明确的增删页位置逐页比较静态画面，独立于项目状态和三项辅助动作，不记录批准
     - shared 处理导出、路径/哈希/schema/事务；独立且显式授权的 pptx_visual API adapter 负责视觉，Agent 负责证据支持判断和引用替换建议；不转交 DSH
     - 导出要求 expected revision 一致、来源/依赖有效；pagewise 要求全部页预览已批准锁定，auto/discuss-auto 要求真实生成指令及全部页已构建且视觉通过，回执保留未验收页列表与模式，不生成用户锁页。三个辅助动作仅独立显式请求，证据核查必须有具体疑问
     writes:
@@ -6509,7 +6518,7 @@ script_contracts:
     - 严格 expected revision 与快照批准；用户确认来源由宿主如实转录，hash 不证明人类身份
     writes:
     - 不可变 revisions 和哈希素材/预览快照；进程锁内 fsync 后原子切换 current.json，孤立 revision 不自动恢复为成功
-    - prepare 仅在 temp/presentation/<随机id> 暂存任务与待提交 JSON，不作为批准权威
+    - prepare 仅在 temp/presentation/<随机id> 暂存任务与待提交 JSON，不作为批准权威。学术与教学任务按当前页序引用同一修订中已有的前后页内容
     forbidden:
     - 写入 Raw/Wiki/graph.db、隐式远程传输、替用户批准或用机械检查冒充视觉审阅
     - 接受手写 build-pass 回执锁页、覆盖已锁定页、旧 revision 并发覆盖、按 mtime 恢复
@@ -6604,10 +6613,14 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   inbox_source_policy:
     preconditions:
+    - shared 整箱清理后只读复查实际剩余项，按相对路径和原因给出计数与有界样例。无法读取时明示核验不完整，不得视为空箱或追加删除
+    - shared 源文件移走后只处理原件父目录链，整箱收尾处理本次扫描的材料目录和根目录。清理普通 .DS_Store 后自底向上 rmdir，保留 inbox 根、facts-pending.md、.gitkeep、其他隐藏项、群晖系统目录和链接。清理告警不改变知识提交结果
+    - shared 仅普通整箱收尾回收失效的保护记录，须验证标记结构、路径散列及原路径确已缺失。保留仍有原件或无法判断的记录。只在策略目录清空后回收该目录和精确指向它的 Drive 兼容链接
     - shared 确定性策略，无模型调用；对话原件与系统暂存副本物理分离
     - inbox 内原件在首次分发前持久化 inbox-source-retention-v1 标记；按路径保留而非内容哈希失效，缺陷标记 fail closed
     writes:
-    - inbox/.source-retention/*.json（仅来源生命周期保护策略，不是事实证据，不进入 Raw 或公开发布）
+    - inbox/.source-retention/*.json 或 Drive 布局的 inbox/source-retention/*.json 和对应兼容链接（来源生命周期保护策略，不进入 Raw 或公开发布）
+    - inbox 范围内的普通 .DS_Store 和确认空置的材料目录（仅 rmdir）
     forbidden:
     - 原件因成功、精确重复、失败恢复或后续 inbox 扫描被移动、覆盖或清理
     - 将对话指令、摘要、重写稿或 Agent 日志充当用户粘贴原文
@@ -6692,6 +6705,10 @@ script_contracts:
     - python3 .scripts/test_open_source_release.py
   ingest_inbox:
     preconditions:
+    - shared 整箱计划与实际分发共用 inbox_plan 的逐项来源和域判定。--subproject-for 仅匹配本批原始路径，优先于显式整批域和自动判定，分类续跑保留参数。论文固定 academic，已锁定事务用原域，域不明确的普通文档须复核
+    - shared 版本提示仅供参考。日期或期次不同的会议记录不建议关联，同场修订件仍可提示
+    - shared 整箱收尾回执与紧凑输出包含 inbox_remaining，分开表达处理状态与磁盘剩余项
+    - shared 普通整箱 --run 在成功、精确重复或空队列时清理根和本次扫描目录内的系统残留、过期保护记录与空目录，按实际动作返回 removed_metadata 和 removed_directories。预览、单文件、对话暂存和历史对账不清扫整箱
     - shared CLI --output-view agent 仅删除与canonical items逐字段相同的重复files；默认compat、持久报告与agent-task内容不变，恢复和对账均支持同一投影
     - shared 混合批次仍有可接续项时延后全局维护；旧回执只覆盖其 trigger_files 中已完成事务，后完成项不可仅靠 publication 同步冒充已维护
     - shared 缩写候选保留小写前缀/大写连字符复合名及普通混合大小写缩写，旧待办从原端点上下文重新切词，不能让历史碎片变成新概念
@@ -6705,7 +6722,7 @@ script_contracts:
     - inbox_plan 与执行扫描共用隐藏控制项/系统元数据过滤契约；这些条目不得进入分类、batch eligibility 或摄入队列
     - 对话文件使用 --keep-source 复制后分发；纯正文使用 --stdin 原样 UTF-8 暂存；两者共用现有分类、校验、去重与事务，正常 inbox 清理语义不变
     - 对话提交只处理本次暂存文件；分类恢复命令绑定该文件，不再次读 stdin、不扫描无关 inbox 文件；仅系统副本允许清理
-    - inbox/.source-retention 持久标记按原件路径生效，不随内容变化解除；标记损坏或标记/目录为符号链接时失败关闭，计划以 retained_sources 明示保留项，清理不得删除保护标记
+    - 原件持久保护标记按路径生效，不随内容变化解除。标记损坏或标记/实际目录为符号链接时失败关闭，计划以 retained_sources 明示保留项，仅可回收已验证原路径缺失的有效记录
     - 用户显式摄入的仓库外文件必须经 --import-file 受管复制到 inbox 并记录哈希回执；--file 只接受 inbox 内文件，二者不得形成第二套 Raw/Wiki/Graph 提交路径
     - agent-task-v1 的 OCR 转写或图片复核必须通过 ingest_inbox --resume 恢复原文档事务；OCR 可由 Agent 或显式授权的远程 API 执行，但不得改变持久化的 Wiki/语义 backend
     - 单文件报告须分别记录 entrypoint、semantic_backend 与实际 ocr_backend；API 模式下等待宿主 OCR/复核是 prepared 可续做状态，不得降格为普通 failed
@@ -7506,6 +7523,7 @@ script_contracts:
     - python3 .scripts/test_query_graph_temporal.py
   ingest_pipeline:
     preconditions:
+    - shared 在普通 inbox 原件移入废纸篓后，按 inbox_source_policy 清理空父目录，首次完成与恢复共用
     - shared unified handoff hook 若返回 prepared 的 agent-task-v1，管道保留结构化任务状态和原恢复点，立即交还宿主；不覆盖成旧式 agent_required，不重置恢复预算；旧式 hook 仍兼容
     - shared step spans 逐次追加耗时、状态和异常结果；恢复和重试保留所有尝试，不把子步骤累计时间冒充端到端墙钟时间，也不改变任何 validator、控制循环或提交边界
     - shared 语义校验每次先从 semantic_path 读取当前暂存文本并同步 slots_content，再执行领域职责校验；resume 不信任旧缓存，不要求 Agent 手改事务 JSON，缺失/非法文件仍阻断

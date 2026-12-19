@@ -12,7 +12,13 @@ text coverage and rendering. Earlier releases retained the original Word layout
 and appended updates; those statements below describe their historical editions.
 The repository does not rely on GitHub's PDF previewer.
 
-## Current edition: v0.32.0 / 当前版本
+## Current edition: v0.33.0 / 当前版本
+
+The December 19 edition walks through assigning files in a mixed inbox, checking what remains after ingestion, and reviewing slide transitions. It links to two physics lessons and an illustrated article on knowledge shared across documents.
+
+2026 年 12 月 19 日版介绍了如何逐份指定材料的领域、核对收件箱剩余项和检查幻灯片衔接。示例包括两讲物理课程和一篇介绍知识单元的图文科普。
+
+## Previous edition: v0.32.0 / 历史版本
 
 The December 14 edition explains how to review nested inbox folders, trace a relationship back to a source, and plan a slide in the context of a whole lesson. The Gallery example includes a 14-slide Chinese presentation and a PDF. The graph example describes a local workflow. No user graph is included.
 

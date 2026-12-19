@@ -126,7 +126,21 @@ def validate_plan(plan):
     require(isinstance(plan['slides'], dict) and 1 <= len(plan['slides']) <= 40, 'Expected 1–40 slides')
     for sid, entry in plan['slides'].items():
         identifier(sid)
-        fields(entry, 'task time_budget_seconds')
+        names = 'task time_budget_seconds'
+        if plan.get('presentation_kind') == 'teaching' and isinstance(entry, dict) and 'teaching_focus' in entry:
+            names += ' teaching_focus'
+            focus = entry['teaching_focus']
+            has_title_focus = isinstance(focus, dict) and 'title_focus' in focus
+            fields(focus, 'takeaway terms title_focus' if has_title_focus else 'takeaway terms')
+            if has_title_focus:
+                text(focus['title_focus'], 160)
+            text(focus['takeaway'], 300)
+            terms = focus['terms']
+            require(isinstance(terms, dict) and len(terms) <= 20, 'Expected a bounded teaching term map')
+            for label, explanation in terms.items():
+                text(label, 160)
+                text(explanation, 300)
+        fields(entry, names)
         text(entry['task'])
         number(entry['time_budget_seconds'], 1, 36000)
 
@@ -651,6 +665,13 @@ class Store:
             section = ('教学课件的叙事、知识密度与版式' if plan['presentation_kind'] == 'teaching'
                        else '学术论文报告的叙事与风格')
             protocol['purpose_guidance'] = {'document': 'operations/PRESENTATION.md', 'section': section}
+        if plan.get('presentation_kind') == 'academic':
+            context['purpose'] = plan['purpose']
+            context['academic_outline'] = [
+                {'slide_id': page, 'task': plan['slides'][page]['task'],
+                 'title': state['slides'][page].get('content', {}).get('title')}
+                for page in order
+            ]
         if plan.get('presentation_kind') == 'teaching':
             # Show the current sequence, including drafts. Keep notes and sources
             # in revision-bound files for the host to inspect only when needed.
@@ -664,6 +685,19 @@ class Store:
                     for page in order
                 ],
             }
+            # Compare the intended takeaway with the actual title, including
+            # after a reorder. Keep full explanations local to the current page.
+            for row in context['lesson']['outline']:
+                focus = plan['slides'][row['slide_id']].get('teaching_focus')
+                if focus:
+                    row['takeaway'] = focus['takeaway']
+                    row['term_labels'] = list(focus['terms'])
+                    if 'title_focus' in focus:
+                        row['title_focus'] = focus['title_focus']
+            if 'teaching_focus' in plan['slides'][sid]:
+                context['lesson']['focus'] = plan['slides'][sid]['teaching_focus']
+        # Keep neighboring evidence in its revision, out of the task summary.
+        if plan.get('presentation_kind') in ('academic', 'teaching'):
             for name, index in [('previous_content', position - 1), ('next_content', position + 1)]:
                 if 0 <= index < len(order) and 'content' in state['slides'][order[index]]:
                     inputs.append({'name': name, 'path': rel(revision / f'slides/{order[index]}/content.json')})

@@ -414,12 +414,23 @@ url={https://untrusted.invalid}, file={/etc/passwd}, note={\\input{untrusted}}}'
 
     def test_inbox_grouping_and_orphan_visibility(self):
         self.pdf.with_suffix('.bib').write_text(BIB)
-        for name in ('second.pdf', 'third.pdf'):
-            (self.inbox / name).write_bytes(b'pdf')
+        import fitz
+        for name in ('paper.pdf', 'second.pdf', 'third.pdf'):
+            with fitz.open() as pdf:
+                page = pdf.new_page()
+                body = (MD + "\nKeywords: circuits, models\nIntroduction\n"
+                        "We compare training strategies for quantum circuits and report "
+                        "measurement results for a family of supervised learning models.")
+                page.insert_textbox(fitz.Rect(40, 40, 550, 700), body)
+                (self.inbox / name).write_bytes(pdf.tobytes())
         with patch.object(inbox_plan, 'REPO', self.root), patch.object(ingest_inbox, 'REPO', self.root), \
                 patch.object(ingest_inbox, 'INBOX', self.inbox):
             plan = inbox_plan.build_plan(self.inbox)
             self.assertEqual(len(plan['items']), 3)
+            self.assertTrue(all(item["kind"] == "paper-pdf" for item in plan["items"]))
+            grouped = {item["path"]: item["bibliography_sidecars"] for item in plan["items"]}
+            self.assertEqual(grouped, {"inbox/paper.pdf": ["inbox/paper.bib"],
+                                       "inbox/second.pdf": [], "inbox/third.pdf": []})
             self.assertTrue(plan['routing']['batch_eligible'])
             self.assertEqual(len(ingest_inbox.scan_inbox()), 3)
             for pdf in self.inbox.glob('*.pdf'):

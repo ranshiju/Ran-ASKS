@@ -610,6 +610,7 @@ def _cleanup_sources(state: dict, skip_source_if: str | None = None) -> None:
         source_path = REPO / state["source"]
         if source_path.is_file() and not inbox_source_policy.is_retained(REPO, source_path):
             trash_util.trash_path(source_path)
+            inbox_source_policy.prune_empty_directories(REPO, source_path.parents)
     extract_dir = REPO / state["extract_dir"]
     if extract_dir.exists():
         trash_util.trash_path(extract_dir)

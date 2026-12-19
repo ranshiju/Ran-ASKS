@@ -18,6 +18,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / ".scripts"))
 import inbox_state
+import inbox_source_policy
 import trash_util
 
 
@@ -122,6 +123,7 @@ def cmd_complete(args: argparse.Namespace) -> None:
         trash_util.trash_path(extract_dir)
     state["status"] = "completed"
     inbox_state.save(args.transaction_id, state)
+    inbox_source_policy.prune_empty_directories(REPO, source.parents)
     print(f"✅ completed: {args.transaction_id}")
 
 
