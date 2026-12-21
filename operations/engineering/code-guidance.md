@@ -1115,7 +1115,7 @@ python3 .scripts/graph_metrics.py tight_clusters
 
 ### 4.2 `.scripts/query_actions.py`
 
-对已获准的 Source-first 原件，`query_evidence` 在现有行范围和文本摘要之外校验原件与解析载体绑定。受限和 private 查询避免分词器首次加载联网，必要时按字符估算。交付操作见[接收与撤权](../PUBLIC_KNOWLEDGE.md#接收核对和撤回原件)。
+对已获准的 Source-first 原件，`query_evidence` 在现有行范围和文本摘要之外校验原件与解析载体绑定。普通查询与知识整理只在本地 o200k_base 词表通过摘要校验时初始化分词器。受限和 private 查询只复用已加载的编码器，不探测磁盘缓存。没有可用词表时按词、数字和字符估算预算。交付操作见[接收与撤权](../PUBLIC_KNOWLEDGE.md#接收核对和撤回原件)。
 
 共享 `.scripts/query_evidence.py` 处理受信任的 `ASKS_QUERY_ACCESS` 配置、逐来源的许可与版本核对，以及成功阅读后的产物引用。沿用 hybrid-recall、ku-search、ku-read、read-section、read-raw。API 和 DSH 分列已读产物和原文。部署、状态与边界见[联合检索](unified-retrieval.md#conditional-access)，回归运行 `python3 .scripts/test_query_evidence.py`。
 

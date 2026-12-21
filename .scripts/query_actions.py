@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """query_actions.py — A+ 编排层检索动作执行 + token 计量(纯程序,不涉 LLM)
 
-复用:wiki_locator/source_locator 确定性截取 + tiktoken 实计
+复用:wiki_locator/source_locator 确定性截取 + 本地词表计量或离线估算
 职责:执行单个检索动作,返回真实文本+token。不碰语义判断,不碰状态。
 """
 from __future__ import annotations
+import hashlib
+import os
 import subprocess
+import tempfile
 import json
 import re
 import sys
@@ -14,7 +17,7 @@ import sqlite3
 import yaml
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
-from functools import wraps
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Optional
 
@@ -217,8 +220,28 @@ def _summary_source(result, meta):
     return None
 
 
-# get_encoding can download a vocabulary. Keep CLI import and isolated queries offline.
+# tiktoken.load.read_file_cached downloads on both cache misses and bad hashes.
+# Mirror its cache key and the o200k_base digest from tiktoken_ext.openai_public.
+_BPE_URL = b"https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken"
+_BPE_SHA256 = "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"
 _ENC = None
+
+
+@lru_cache(maxsize=1)
+def _cached_encoder(cache_dir):
+    if not cache_dir:
+        return None
+    try:
+        path = Path(cache_dir) / hashlib.sha1(_BPE_URL, usedforsecurity=False).hexdigest()
+        if not path.is_file() or path.is_symlink():
+            return None
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != _BPE_SHA256:
+                return None
+        import tiktoken
+        return tiktoken.get_encoding("o200k_base")
+    except (ImportError, OSError, ValueError):
+        return None
 
 
 def _tok(text: str) -> int:
@@ -226,14 +249,14 @@ def _tok(text: str) -> int:
     if not text:
         return 0
     if _ENC is None and _QUERY_SCOPE.get() != "private" and not evidence.current().limited:
-        try:
-            import tiktoken
-            _ENC = tiktoken.get_encoding("o200k_base")
-        except (ImportError, OSError):
-            pass
+        cache = os.environ.get("TIKTOKEN_CACHE_DIR", os.environ.get("DATA_GYM_CACHE_DIR"))
+        _ENC = _cached_encoder(cache if cache is not None else os.path.join(tempfile.gettempdir(), "data-gym-cache"))
     if _ENC is not None:
         return len(_ENC.encode_ordinary(text))
-    return max(1, len(text) // 2)
+    # Count long hex IDs consistently across jobs. Group Latin words and digits,
+    # leaving CJK characters and punctuation as individual budget units.
+    text = re.sub(r"\b[0-9a-fA-F]{16,}\b", lambda m: "#" * ((len(m[0]) + 1) // 2), text)
+    return max(1, sum(1 for _ in re.finditer(r"[A-Za-z]{1,10}|[0-9]{1,3}|[^\s]", text)))
 
 
 @scoped_query

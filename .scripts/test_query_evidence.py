@@ -87,12 +87,51 @@ class QueryEvidenceTests(unittest.TestCase):
         from unittest.mock import Mock
         library = Mock()
         library.get_encoding.side_effect = AssertionError("unexpected vocabulary download")
-        with patch.dict(sys.modules, tiktoken=library), patch.object(qa, "_ENC", None):
+        with patch.dict(sys.modules, tiktoken=library), patch.object(qa, "_ENC", None), \
+                patch.object(qa, "_cached_encoder", side_effect=AssertionError("cache probe")):
             self.assertEqual(self.product()["sources"][0]["raw"]["status"], "not_distributed")
             os.environ.pop("ASKS_QUERY_ACCESS")
             with qa.query_scope("private"):
                 self.assertGreater(qa._tok("short input"), 0)
             library.get_encoding.assert_not_called()
+
+    def test_public_budget_with_empty_disabled_and_invalid_vocabulary(self):
+        from unittest.mock import Mock
+        import hashlib
+        os.environ.pop("ASKS_QUERY_ACCESS")
+        library = Mock()
+        library.get_encoding.side_effect = AssertionError("unexpected vocabulary download")
+        corrupt = self.root / "corrupt"
+        corrupt.mkdir()
+        path = corrupt / hashlib.sha1(qa._BPE_URL, usedforsecurity=False).hexdigest()
+        path.write_bytes(b"truncated")
+        self.addCleanup(qa._cached_encoder.cache_clear)
+        with patch.dict(sys.modules, tiktoken=library), patch.object(qa, "_ENC", None):
+            for directory in ("", str(self.root / "missing"), str(corrupt)):
+                with self.subTest(directory=directory), patch.dict(os.environ, TIKTOKEN_CACHE_DIR=directory):
+                    self.assertEqual(qa._tok(""), 0)
+                    self.assertGreater(qa._tok("条件"), 0)
+                    self.assertEqual(qa._tok("f" * 24), qa._tok("019a" * 6))
+                    self.assertLess(qa._tok("a short example"), qa._tok("a short example 加上条件"))
+            library.get_encoding.assert_not_called()
+            self.assertEqual(path.read_bytes(), b"truncated")
+
+    def test_public_budget_reuses_valid_cached_vocabulary(self):
+        from unittest.mock import Mock
+        import hashlib
+        os.environ.pop("ASKS_QUERY_ACCESS")
+        library = Mock()
+        encoder = library.get_encoding.return_value
+        encoder.encode_ordinary.return_value = [1, 2, 3]
+        path = self.root / hashlib.sha1(qa._BPE_URL, usedforsecurity=False).hexdigest()
+        path.write_bytes(b"synthetic vocabulary")
+        self.addCleanup(qa._cached_encoder.cache_clear)
+        with patch.dict(sys.modules, tiktoken=library), patch.object(qa, "_ENC", None), \
+                patch.dict(os.environ, TIKTOKEN_CACHE_DIR=str(self.root)), \
+                patch.object(qa, "_BPE_SHA256", sha256(path.read_bytes()).hexdigest()):
+            self.assertEqual(qa._tok("example"), 3)
+            self.assertEqual(qa._tok("条件"), 3)
+            library.get_encoding.assert_called_once_with("o200k_base")
 
     def test_managed_pdf_reconnection_and_revocation(self):
         import source_ingest as si

@@ -7,6 +7,21 @@ manifests and checksums.
 
 ## [Unreleased]
 
+## [0.34.1] - 2026-12-21
+
+### Version decision / 版本判断
+
+- PATCH: Fix offline token budgeting on fresh installations without changing query or ingestion commands.
+- PATCH（中文）：修复新安装环境离线估算阅读预算时的联网问题，查询和摄入命令保持兼容。
+
+### Highlights
+
+- Query and organize knowledge offline on a fresh installation. With an empty, disabled or damaged vocabulary cache, ASKS estimates the reading budget locally. Estimates can differ from the model's token count.
+
+### 主要更新
+
+- 新安装环境可以离线查询和整理知识。分词器缓存缺失、停用或损坏时，系统在本地估算阅读预算。估算值与模型实际计数可能有差异。
+
 ## [0.34.0] - 2026-12-21
 
 ### Version decision / 版本判断
@@ -1071,5 +1086,7 @@ manifests and checksums.
 
 [0.33.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.33.0
 
-[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.34.0...HEAD
 [0.34.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.34.0
+
+[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.34.1...HEAD
+[0.34.1]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.34.1

@@ -68,7 +68,13 @@ the work, the material used and any original passages checked.
 Follow the links to read an explanation and, when permitted, check the
 corresponding source passage.*
 
-## What's new in v0.34.0
+## What's new in v0.34.1
+
+A fresh installation can calculate a reading budget offline. If the tokenizer
+vocabulary is missing or damaged, queries and knowledge compilation use a
+local estimate. The model's actual token count may differ.
+
+### Comparing papers and preparing applications in v0.34.0
 
 Ask “Under what conditions do these two methods work?” even if you have only
 one of the papers. In the [same academic query](operations/QUERY.md), ASKS can

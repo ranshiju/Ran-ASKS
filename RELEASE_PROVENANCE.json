@@ -1,177 +1,177 @@
 {
   "manifest_sha256": "6edeb6ed7d4c7de355e2bef90339e9024993c175360415b61c74c253b46b8ec2",
-  "payload_sha256": "9e16be69ce184560d8a965a08c0b3c76ac6a87e97518adfe829c1c03a74afeb0",
+  "payload_sha256": "685d6009f0d6ee57ec0925f61180d7d471ac7998faf8b44253f524dc766108fe",
   "pdf_render_health": {
     "docs/introduction/ASKS-Chinese-Introduction-2026-09-03.pdf": {
       "page_count": 34,
       "pages": [
         {
-          "ink_pixels": 21166,
+          "ink_pixels": 21154,
           "page": 1,
           "text_chars": 600
         },
         {
-          "ink_pixels": 23222,
+          "ink_pixels": 23220,
           "page": 2,
           "text_chars": 947
         },
         {
-          "ink_pixels": 22471,
+          "ink_pixels": 24608,
           "page": 3,
-          "text_chars": 886
+          "text_chars": 964
         },
         {
-          "ink_pixels": 22265,
+          "ink_pixels": 22263,
           "page": 4,
           "text_chars": 835
         },
         {
-          "ink_pixels": 24026,
+          "ink_pixels": 24024,
           "page": 5,
           "text_chars": 955
         },
         {
-          "ink_pixels": 25928,
+          "ink_pixels": 25926,
           "page": 6,
           "text_chars": 1000
         },
         {
-          "ink_pixels": 25767,
+          "ink_pixels": 25765,
           "page": 7,
           "text_chars": 998
         },
         {
-          "ink_pixels": 22123,
+          "ink_pixels": 22121,
           "page": 8,
           "text_chars": 876
         },
         {
-          "ink_pixels": 22036,
+          "ink_pixels": 22034,
           "page": 9,
           "text_chars": 858
         },
         {
-          "ink_pixels": 25647,
+          "ink_pixels": 25644,
           "page": 10,
           "text_chars": 1040
         },
         {
-          "ink_pixels": 22708,
+          "ink_pixels": 22705,
           "page": 11,
           "text_chars": 887
         },
         {
-          "ink_pixels": 32271,
+          "ink_pixels": 32268,
           "page": 12,
           "text_chars": 931
         },
         {
-          "ink_pixels": 16999,
+          "ink_pixels": 16996,
           "page": 13,
           "text_chars": 1375
         },
         {
-          "ink_pixels": 21307,
+          "ink_pixels": 21304,
           "page": 14,
           "text_chars": 832
         },
         {
-          "ink_pixels": 21935,
+          "ink_pixels": 21932,
           "page": 15,
           "text_chars": 931
         },
         {
-          "ink_pixels": 23774,
+          "ink_pixels": 23771,
           "page": 16,
           "text_chars": 1067
         },
         {
-          "ink_pixels": 24502,
+          "ink_pixels": 24499,
           "page": 17,
           "text_chars": 946
         },
         {
-          "ink_pixels": 23695,
+          "ink_pixels": 23692,
           "page": 18,
           "text_chars": 1058
         },
         {
-          "ink_pixels": 20476,
+          "ink_pixels": 20473,
           "page": 19,
           "text_chars": 849
         },
         {
-          "ink_pixels": 24156,
+          "ink_pixels": 24153,
           "page": 20,
           "text_chars": 1119
         },
         {
-          "ink_pixels": 23548,
+          "ink_pixels": 23545,
           "page": 21,
           "text_chars": 1010
         },
         {
-          "ink_pixels": 22644,
+          "ink_pixels": 22641,
           "page": 22,
           "text_chars": 975
         },
         {
-          "ink_pixels": 24135,
+          "ink_pixels": 24132,
           "page": 23,
           "text_chars": 1028
         },
         {
-          "ink_pixels": 22193,
+          "ink_pixels": 22190,
           "page": 24,
           "text_chars": 879
         },
         {
-          "ink_pixels": 22589,
+          "ink_pixels": 22586,
           "page": 25,
           "text_chars": 963
         },
         {
-          "ink_pixels": 23143,
+          "ink_pixels": 23140,
           "page": 26,
           "text_chars": 907
         },
         {
-          "ink_pixels": 21911,
+          "ink_pixels": 21908,
           "page": 27,
           "text_chars": 895
         },
         {
-          "ink_pixels": 26568,
+          "ink_pixels": 26565,
           "page": 28,
           "text_chars": 1161
         },
         {
-          "ink_pixels": 27085,
+          "ink_pixels": 27082,
           "page": 29,
           "text_chars": 1099
         },
         {
-          "ink_pixels": 25209,
+          "ink_pixels": 25206,
           "page": 30,
           "text_chars": 1022
         },
         {
-          "ink_pixels": 23002,
+          "ink_pixels": 22999,
           "page": 31,
           "text_chars": 952
         },
         {
-          "ink_pixels": 25597,
+          "ink_pixels": 25594,
           "page": 32,
           "text_chars": 1003
         },
         {
-          "ink_pixels": 24969,
+          "ink_pixels": 24966,
           "page": 33,
           "text_chars": 1018
         },
         {
-          "ink_pixels": 23092,
+          "ink_pixels": 23089,
           "page": 34,
           "text_chars": 1033
         }
@@ -180,9 +180,9 @@
   },
   "schema": "wikigraph-public-release-provenance-v1",
   "source": {
-    "commit": "ac73d2d3f7f6f833ad9dc10adbc80c2c8ab5a313",
+    "commit": "2fb20119480e9a7a18e0699505cb86d800f3cc9a",
     "mode": "committed",
-    "tree": "d0f7e5486f5bc4067c86f5f719dc0f68cac99809"
+    "tree": "bb78329f1032a56ddd92f49f2ac4bac4443d3d1e"
   },
-  "version": "0.34.0"
+  "version": "0.34.1"
 }

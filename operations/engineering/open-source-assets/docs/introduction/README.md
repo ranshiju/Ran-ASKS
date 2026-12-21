@@ -12,7 +12,13 @@ text coverage and rendering. Earlier releases retained the original Word layout
 and appended updates; those statements below describe their historical editions.
 The repository does not rely on GitHub's PDF previewer.
 
-## Current edition: v0.34.0 / 当前版本
+## Current edition: v0.34.1 / 当前版本
+
+The December 21 patch explains how to interpret reading budgets when a local tokenizer vocabulary is unavailable.
+
+2026 年 12 月 21 日补丁版补充说明本地词表不可用时，如何理解离线阅读预算。
+
+## Previous edition: v0.34.0 / 历史版本
 
 The December 21 edition shows how to compare two papers when only one original is available. It explains how to trace a reference, report what you checked, share a reviewed knowledge package and resume a grant application.
 
