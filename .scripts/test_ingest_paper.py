@@ -2674,6 +2674,21 @@ def test_salvage_slots_rejects_unstructured_prose_without_section():
     ) == ""
 
 
+def test_wiki_persists_only_reviewed_identifiers_without_rewriting_body():
+    import yaml
+    page = "---\ntitle: Demo\ndoi: guessed\narxiv: wrong\n---\n## Content\ndoi: prose\n"
+    locked = dict(doi="10.1234/demo.2", arxiv_id="2101.12345v2", review=dict(locked=True, status="clean"))
+    apply = module.apply_bibliographic_frontmatter
+    updated = apply(page, locked)
+    assert updated == apply(updated, locked)
+    data = yaml.safe_load(updated.split("---", 2)[1])
+    assert data == dict(title="Demo", doi=locked["doi"], arxiv_id=locked["arxiv_id"])
+    assert updated.endswith("## Content\ndoi: prose\n")
+    for bib in ({}, dict(locked, review={}), dict(locked, review=dict(locked=True, status="manual_required")),
+                dict(locked, doi="malformed", arxiv_id="bad")):
+        assert yaml.safe_load(apply(page, bib).split("---", 2)[1]) == dict(title="Demo")
+
+
 def test_apply_bibliographic_frontmatter_overrides_locked_authors():
     markdown = ('---\ntitle: "Demo"\nauthors: ["Wrong A", "Wrong B"]\ndate: 2009\nvenue: ""  # <-- LLM 填\nconfidence: high\n---\n'
                 '> **作者**：Wrong A, Wrong B | **发表**：错误期刊\n')
@@ -7860,6 +7875,97 @@ def test_api_handoff_telemetry_is_bounded_and_source_unchanged():
     assert context["selected_raw_range_count"] == 100
     assert context["selected_raw_ranges_ref"]["path"].endswith("range-test.json")
     assert state == before
+
+
+def test_paper_noisy_text_view_keeps_line_and_formula_coordinates():
+    import read_paper
+    sample = "re<sub>sea</sub>rch into op<sub>tim</sub>ization " * 6
+    math = "$a<sub>i</sub>$ H<sub>2</sub>O"
+    source = "\n".join(("## Abstract", sample+math, "$$", sample, "$$", "plain sentence"))
+    details = {}
+    view = read_paper.evidence_view(source, diagnostics=details)
+    assert view.splitlines()[1] == "research into optimization " * 6 + math
+    assert view.splitlines()[3] == sample
+    assert details["paper_view"]["unresolved_lines"] == 1
+    assert read_paper.evidence_view(math) == math
+    for opening, closing in (("<table>", "</table>"), ("```", "```"), (r"\[", r"\]")):
+        block = "\n".join((opening, sample, closing))
+        assert read_paper.evidence_view(block) == block
+
+
+def test_paper_pdf_recovery_needs_unique_match_and_unchanged_numbers():
+    import read_paper
+    text = "The reported experiment used 20 samples in a carefully controlled trial, with several different conditions."
+    def native(s):
+        return s, s.replace(" ", ""), [i for i, ch in enumerate(s) if ch != " "]
+    noisy = text.replace("controlled", "con rolled")
+    assert read_paper._native_paragraph(noisy, native(text)) == text
+    assert read_paper._native_paragraph(noisy, native(text+" "+text)) is None
+    assert read_paper._native_paragraph(noisy, native(text.replace("20", "21"))) is None
+
+
+def test_long_paper_supplements_have_bounded_original_handles_and_no_bibliography():
+    import read_paper
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td)/"paper.md"
+        text = ("## Abstract\nSee Appendix F.2 for details.\n## Results\n" + "Example findings.\n"*4800
+                + "## References\n[1] Omitted bibliographic entry, 2023\n## F.2 Additional methods\n"
+                + "The authors test held-out inputs.\n## G.3 Ablation\nNo gain on the smaller set.\n")
+        p.write_text(text)
+        d = {}
+        selected = module._api_paper_context(text, p, "academic/raw/sample/paper.md", d)
+        assert "Omitted bibliographic" not in selected
+        assert len(selected) <= module.ic.context_profile("paper")["reduced_context_max_chars"]
+        for h,k in d["supplement_lines"]:
+            assert f"#L{k}> {text.splitlines()[k-1]}" in selected
+        assert len(d["supplement_lines"]) == 2
+        contract = module._agent_reading_contract(p, {"reading_strategy": "adaptive_sections"})
+        assert len(contract["outline"]["supplement_candidates"]) == 2
+        assert p.read_text() == text
+        assert read_paper.evidence_view(text) == text
+        before = "## Appendix A Limitations\nOnly validated locally.\n## References\n[1] 1999"
+        assert module.ic._paper_supplements(before, None)[1] == [(1,2)]
+        assert not module.ic._paper_supplements("## References\n[1] test\n", None)[0]
+        p.write_text("## Abstract\nShort paper.\n")
+        assert module.ic.build_source_context("paper", p.read_text(), source_path=p,
+                                              force_reduced=True) == p.read_text()
+
+
+def test_appendix_prioritizes_limit_over_preamble_caption_and_equation():
+    text = ("## References\n[1] A reference\n## A.2 Limitations\nSetup follows.\n"
+            "$$\n\\text{however, see Table 2}\n$$\nTable 2: However, this is a caption.\n"
+            "However, the experiment is limited to small instances.\n## B Benchmarks\n"
+            "Experimental setup.\nTable 3 reports the results.\n")
+    result, selected = module.ic._paper_supplements(text, None, budget=190)
+    assert selected == [(3, 9), (10, 12)]
+    assert len(result) <= 190 and "caption" not in result and "setup" not in result
+    assert module.ic._paper_supplements(text, None, budget=10) == ("", [])
+
+
+def test_paper_venue_rejects_prose_preserves_publication_and_replay():
+    evidence = "pdf_layout_front_matter.page1.block3"
+    line = "We consider applications in materials science and related fields."
+    b = {"venue":"science and related fields", "evidence":{"venue":evidence},
+         "front_matter_blocks":[{"page":1, "block":3, "text":line}]}
+    repaired, removed = module.repair_layout_venue(b)
+    assert removed == b["venue"] and not repaired["venue"] and b["venue"]
+    assert not module.repair_layout_venue(dict(b, external_receipt={"id":1}))[1]
+    assert not module.repair_layout_venue(dict(b, front_matter_blocks=[]))[1]
+    block = {"text":line+"\nNature Physics 17, 22 (2022)", "evidence":evidence}
+    assert [v["value"] for v in module._layout_venue_candidates([block])] == ["Nature Physics"]
+
+
+def test_paper_section_only_citation_detected_for_staged_and_readable_sources():
+    with tempfile.TemporaryDirectory() as td:
+        raw = Path(td)/"paper.md"
+        raw.write_text("# Paper\n## Abstract\n\nObserved effect.\n")
+        wiki = Path(td)/"wiki.md"
+        base = "academic/raw/sample/paper.md"
+        for locator,bad in [("L2",True),("L2-L3",True),("L2-L4",False),("L4",False)]:
+            wiki.write_text(f"---\ntype: paper-summary\n---\n## Content\nStatement.[^r1]\n"
+                            f"## Sources\n[^r1]: {base}#{locator}\n")
+            errors = module.wl.validate_wiki_page(wiki,raw_overrides={base:raw})
+            assert any("仅指向章节标题" in e for e in errors) == bad, errors
 
 
 def main():

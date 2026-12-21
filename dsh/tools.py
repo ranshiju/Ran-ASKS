@@ -206,7 +206,7 @@ def build_tools() -> list[ToolDefinition]:
             execute_fn=lambda args: _qa_call("knowledge_search", args),
         ),
         ToolDefinition(
-            name="knowledge_read", description="读取 KU 当前表述、条件、状态及依据地址；不等于读取原文或事实核验",
+            name="knowledge_read", description="读取 KU 或分发条目的表述、条件、状态与出处。product_citation 是已读产物，原文核验另计",
             input_schema={"type": "object", "properties": {"unit_id": {"type": "string"}}, "required": ["unit_id"]},
             execute_fn=lambda args: _qa_call("knowledge_read", {"unit_id": args.get("unit_id", "")}),
         ),
@@ -239,7 +239,7 @@ def build_tools() -> list[ToolDefinition]:
         ),
         ToolDefinition(
             name="hybrid_recall",
-            description="联合发现 Source、Statement、Question 与 Wiki/Graph；按候选 read_action/read_input 读取，事实仍须 read_raw；查询只读",
+            description="联合发现 Source、Statement、Question 与 Wiki/Graph；按候选 read_action/read_input 读取，需要核对原文时在授权内 read_raw；查询只读",
             input_schema={"type": "object", "properties": {
                 "query": {"type": "string"},
                 "subjects": {"type": "array", "maxItems": 3,

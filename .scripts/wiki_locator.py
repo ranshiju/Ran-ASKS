@@ -342,11 +342,17 @@ def get_wiki_section(path: Path | str, section: str) -> WikiSection | None:
 
 def read_wiki_locator(value: str, section: str = "") -> dict:
     """Return only one Wiki section and the Raw locators cited by that section."""
+    return read_wiki_snapshot(value, section)[0]
+
+
+def read_wiki_snapshot(value: str, section: str = "") -> tuple[dict, str]:
+    """Section and page metadata must come from one file version."""
     path_part, fragment = raw_locator.split_locator(value)
     target = resolve_wiki_path(path_part or value)
     if target is None:
         raise FileNotFoundError(f"Wiki 页面未找到: {path_part or value}")
-    sections, _definitions = parse_wiki_page(target)
+    text = target.read_text(encoding="utf-8", errors="replace")
+    sections, _definitions = parse_wiki_text(text)
     available = [entry.slug for entry in sections if entry.level >= 2]
     wanted = section or fragment
     if not wanted:
@@ -361,7 +367,7 @@ def read_wiki_locator(value: str, section: str = "") -> dict:
         "heading": item.title,
         "text": item.text,
         "raw_citations": list(item.raw_citations),
-    }
+    }, text
 
 
 def validate_wiki_page(path: Path | str, *, require_citations: bool = False,
@@ -421,6 +427,10 @@ def validate_wiki_page(path: Path | str, *, require_citations: bool = False,
         excerpt = raw_locator.read_locator_text(resolved, fragment)
         if not excerpt or not excerpt.strip():
             errors.append(f"脚注 [^{footnote_id}] locator 读取为空: {locator}")
+        elif (raw_path.endswith("/paper.md") and re.search(r"(?m)^type: *['\"]?paper-summary\b", text)
+              and all(not row.strip() or re.match(r"^#{2,6}\s", row.strip())
+                      for row in excerpt.splitlines())):
+            errors.append(f"脚注 [^{footnote_id}] 仅指向章节标题，请定位支持正文的原文行: {locator}")
         elif len(excerpt) > MAX_RAW_CITATION_CHARS:
             errors.append(f"脚注 [^{footnote_id}] locator 范围过大({len(excerpt)}字符): {locator}")
     return errors

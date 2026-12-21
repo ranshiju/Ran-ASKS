@@ -89,6 +89,38 @@ nodes:
     path: .scripts/citing_papers.py
     kind: script
     role: shared-reusable-citing-literature-discovery-collection-deduplication-and-provenance-export-without-semantic-models
+  public_knowledge:
+    path: .scripts/public_knowledge.py
+    kind: script
+    role: shared-offline-bibliography-inventory-reviewed-export-and-explicit-package-only-query
+  public_knowledge_reader:
+    path: .scripts/public_knowledge_reader.html
+    kind: template
+    role: offline-search-comparison-and-bibliography-reader
+  public_knowledge_explore:
+    path: .scripts/public_knowledge_explore.js
+    kind: template
+    role: browser-only-reviewed-question-and-attributed-relation-navigation
+  public_knowledge_ops:
+    path: operations/PUBLIC_KNOWLEDGE.md
+    kind: spec
+    role: shared-no-raw-library-boundaries-and-agent-curation
+  public_knowledge_test:
+    path: .scripts/test_public_knowledge.py
+    kind: test
+    role: isolated-reviewed-library-build-query-and-rejection-regression
+  project_prep:
+    path: .scripts/project_prep.py
+    kind: script
+    role: shared-project-local-proposal-snapshots-material-requests-and-agent-only-task-handoff
+  project_prep_ops:
+    path: operations/PROJECT_PREP.md
+    kind: spec
+    role: agent-only-grant-material-intake-provenance-and-title-question-refinement
+  project_prep_test:
+    path: .scripts/test_project_prep.py
+    kind: test
+    role: isolated-two-step-project-preparation-and-resumption-regression
   author_works:
     path: .scripts/author_works.py
     kind: script
@@ -789,6 +821,14 @@ nodes:
     path: .scripts/test_answer_judge.py
     kind: test
     role: evidence-profile-derivation-consumption-and-prompt-boundary-regression
+  query_evidence:
+    path: .scripts/query_evidence.py
+    kind: implementation
+    role: shared-product-provenance-and-per-source-access
+  query_evidence_test:
+    path: .scripts/test_query_evidence.py
+    kind: test
+    role: conditional-source-access-and-product-citation-regression
   query_actions:
     path: .scripts/query_actions.py
     kind: implementation
@@ -1653,7 +1693,7 @@ nodes:
   wiki_locator:
     path: .scripts/wiki_locator.py
     kind: implementation
-    role: stable-heading-slug-cjk-bigram-ranked-semantic-address-reader-and-strict-raw-footnote-integrity-bridge-with-shared-explicit-placeholder-detection-and-opt-in-exact-inline-citation-reuse
+    role: stable-heading-slug-cjk-bigram-ranked-semantic-address-reader-and-strict-raw-footnote-integrity-bridge-with-paper-heading-only-rejection-with-shared-explicit-placeholder-detection-and-opt-in-exact-inline-citation-reuse
   engineering_locator:
     path: .scripts/engineering_locator.py
     kind: implementation
@@ -1807,6 +1847,66 @@ edges:
 - - workspace_checkpoint
   - tested_by
   - workspace_checkpoint_test
+- - route
+  - reads
+  - public_knowledge_ops
+- - wg
+  - uses
+  - public_knowledge
+- - public_knowledge
+  - reads
+  - public_knowledge_reader
+- - public_knowledge
+  - reads
+  - public_knowledge_explore
+- - public_knowledge
+  - uses
+  - author_works
+- - public_knowledge
+  - uses
+  - graph_lib
+- - public_knowledge_ops
+  - governs
+  - public_knowledge
+- - function_registry_spec
+  - governs
+  - public_knowledge
+- - guidance
+  - documents
+  - public_knowledge
+- - public_knowledge
+  - tested_by
+  - public_knowledge_test
+- - route
+  - reads
+  - project_prep_ops
+- - wg
+  - uses
+  - project_prep
+- - project_prep
+  - uses
+  - agent_task
+- - project_prep_ops
+  - governs
+  - project_prep
+- - project_prep_ops
+  - uses
+  - ingest
+- - project_prep_ops
+  - uses
+  - query
+- - project_prep_ops
+  - uses
+  - author_works_ops
+- - function_registry_spec
+  - governs
+  - project_prep
+- - guidance
+  - documents
+  - project_prep
+- - project_prep
+  - tested_by
+  - project_prep_test
 - - author_works
   - uses
   - graph_lib
@@ -2410,6 +2510,33 @@ edges:
 - - artifact_usage
   - tested_by
   - artifact_usage_test
+- - dsh_tools
+  - uses
+  - query_evidence
+- - guidance
+  - documents
+  - query_evidence
+- - query_actions
+  - uses
+  - query_evidence
+- - query_orchestrate
+  - uses
+  - query_evidence
+- - query_evidence
+  - uses
+  - public_knowledge
+- - query_evidence
+  - uses
+  - source_ingest
+- - query_evidence
+  - tested_by
+  - query_evidence_test
+- - query_actions
+  - tested_by
+  - query_evidence_test
+- - unified_retrieval_ops
+  - governs
+  - query_evidence
 - - query_actions
   - uses
   - artifact_usage
@@ -4752,6 +4879,40 @@ capabilities:
     guardrails:
     - 宿主 Agent 综合核心科学问题、贡献重要性与证据强度及全文内容拟定标题；shared 路由只组合标题规范与共享落笔约定。
     - 复用已认可定位与有效全文阅读，候选标题须准确反映本文进展及证据范围；取标题不自动改写稿件文件、启动全文修改或调用外部模型。
+  public-knowledge:
+    entry: route
+    required:
+    - agents
+    - public_knowledge_ops
+    optional:
+    - public_knowledge
+    - public_knowledge_reader
+    - public_knowledge_explore
+    forbidden:
+    - llm_structured
+    - graph_ingest
+    guardrails:
+    - Explicit offline editions keep reviewed citations and attribution. Inventory reads local source metadata. Drafts use this inventory and explicitly selected paper introductions only.
+    - A missing Raw file never enables edition mode. Ordinary query and source checks remain unchanged.
+    - Optional first-page PDF inspection is local to compilation. Reviewed questions return cited entries. Related concepts cannot authorize factual inference or trigger remote generation.
+  project-prep:
+    entry: route
+    required:
+    - agents
+    - project_prep_ops
+    optional:
+    - project_prep
+    - author_works_ops
+    - query
+    - ingest
+    - research
+    - write
+    forbidden:
+    - llm_structured
+    - graph_ingest
+    guardrails:
+    - 主 Agent 接续申报目录，先盘点、按授权受管摄入，再从成果或已有构想凝练题目与核心科学问题。
+    - 两步遇到必要缺口都向申请人提出材料需求，公开材料给出核实过的 URL。已有材料复用，用户取舍和智能体建议分开记录。
   manuscript-question:
     entry: route
     required:
@@ -5005,6 +5166,7 @@ capabilities:
     - query_orchestrate
     optional:
     - query_actions
+    - query_evidence
     - code_library_ops
     - node_semantics
     - graph_dump
@@ -5012,7 +5174,7 @@ capabilities:
     - experience_recall
     forbidden: []
     guardrails:
-    - 图、Hub、Navigation 只定位；事实性结论从相关 Wiki section 的脚注下钻 Raw；edge locator 有则可用、没有也合法。
+    - 图、Hub、Navigation 只定位。按已读正文的覆盖范围引用产物，保留文献归属。需核原文时逐来源先判权限和版本，再下钻 Raw。仅将成功读取的范围标为已核原文。
     - 先读 Navigation，再按需读 Content/raw；同一 action key 不重复执行。
     - 续查必须有具体缺口和候选；无候选时限定性回答，不无限回环。
     - route 的 query 先派发 start；候选定位后才取 evidence，有具体缺口才取 continue，交付前取 answer。
@@ -5351,6 +5513,22 @@ verification:
   - python3 .scripts/test_function_registry.py
   - python3 .scripts/function_registry.py validate --runtime
   - python3 .scripts/engineering_graph.py validate
+  public_knowledge:
+  - python3 .scripts/test_public_knowledge.py
+  - python3 .scripts/test_function_registry.py
+  - python3 .scripts/test_wg.py
+  - python3 .scripts/test_open_source_release.py
+  public_knowledge_reader:
+  - python3 .scripts/test_public_knowledge.py
+  public_knowledge_explore:
+  - python3 .scripts/test_public_knowledge.py
+  project_prep:
+  - python3 .scripts/test_project_prep.py
+  - python3 .scripts/test_function_registry.py
+  - python3 .scripts/test_playbook_dispatch.py
+  - python3 .scripts/test_wg.py
+  - python3 .scripts/function_registry.py validate --runtime
+  - python3 .scripts/engineering_graph.py validate
   author_works:
   - python3 .scripts/test_author_works.py
   - python3 .scripts/test_wg.py
@@ -5402,7 +5580,10 @@ verification:
   - python3 .scripts/test_open_source_release.py
   - python3 .scripts/function_registry.py validate --runtime
   - python3 .scripts/engineering_graph.py validate
+  query_evidence:
+  - python3 .scripts/test_query_evidence.py
   query_actions:
+  - python3 .scripts/test_query_evidence.py
   - python3 .scripts/test_wiki_recall.py
   - python3 .scripts/test_private_query.py
   - python3 .scripts/test_query_orchestrate.py
@@ -5875,6 +6056,27 @@ script_contracts:
     - Overlay restore, automatic source deletion, auto merge, shell execution of source content, following symlinks, or treating restic locks as application transactions.
     verify:
     - python3 .scripts/test_workspace_checkpoint.py
+  public_knowledge:
+    preconditions:
+    - Shared deterministic CLI. Selected bibliographic metadata is local until a versioned editorial selection is explicitly reviewed.
+    - Keep v1 editions verifiable. V2 questions reference included entries only. Relation labels describe navigation, with the cited entry as provenance.
+    writes:
+    - Only a fresh offline edition in a new output directory. Inventory and queries return JSON.
+    forbidden:
+    - Changing GitHub publication policy, automatic deployment, graph or Raw writes, copying indexes or private paths, live fallback, or treating summaries as verified originals.
+    verify:
+    - python3 .scripts/test_public_knowledge.py
+    - python3 .scripts/engineering_graph.py validate
+  project_prep:
+    preconditions:
+    - Shared deterministic storage under one projects directory. Only the main host Agent performs source review, requests and scientific judgement.
+    writes:
+    - temp/project-prep/ and append-only project snapshots under projects/. Ingestion is separate and managed.
+    forbidden:
+    - Fetching arbitrary URLs, writing facts, API fallback, promoting a draft without applicant choice or using a task as evidence.
+    verify:
+    - python3 .scripts/test_project_prep.py
+    - python3 .scripts/engineering_graph.py validate
   author_works:
     preconditions:
     - 作者姓名或别名须唯一解析；rg预筛后核对作者字段，图边补充召回，显式source仅补已知缺口。
@@ -7404,6 +7606,7 @@ script_contracts:
     - python3 .scripts/sync_keyword_aliases.py --apply（写入 aliases 表）
   ingest_check:
     preconditions:
+    - shared 归档版面候选的歧义刊名与重摄入共用正文排除逻辑，只读校正，不覆盖外部书目或历史证据。
     - shared check_file/graph_checks 可分别接收暂存文件与最终逻辑 page_path；仅读取暂存正文，域与图节点身份采用最终路径，原始 Raw override 只用于受管预检
     - 页面已写入；页面 sources 可解析时允许只读相邻 source.yaml 进行确定性书目一致性检查；使用 --graph 前已完成图写入
     - paper-summary venue 与 source.yaml 的锁定标量、结构化 layout venue candidates 或完整 layout block 做精确规范化匹配；匹配任一可信候选即一致，不做子串或模糊放行
@@ -7467,6 +7670,18 @@ script_contracts:
     - python3 .scripts/test_extractor.py
     - python3 .scripts/test_inbox_finalize.py
     - 检查 paper.md 并继续骨架/摄入流程
+  query_evidence:
+    preconditions:
+    - Verify authorized Source-first carriers against their managed receipt and original before reporting availability or returning lines. Original paths identify the source only and never grant read or citation rights beyond the allowed range.
+    - Shared Wiki reading distinguishes section footnotes from a single paper summary with only bibliographic attribution. Never infer a source range or grant original verification from a document link.
+    - Shared deterministic query layer. Host controls source permissions, edition digest and work bindings. Neither caller inputs nor content can grant access.
+    writes:
+    - None. Read receipts distinguish product versions from successfully read original ranges. Agent and API retain separate synthesis loops.
+    forbidden:
+    - Probing forbidden originals, using cached source excerpts as fallback, treating discovery or product citations as original verification.
+    verify:
+    - python3 .scripts/test_query_evidence.py
+    - python3 .scripts/engineering_graph.py validate
   query_actions:
     preconditions:
     - query_actions read_raw and wg read-raw share the existing 12000-character per-excerpt limit, with wg bound to the shared constant so Source structural reading suggestions are usable across Agent/API/DSH. Oversized reads remain errors without evidence promotion. After existing scope and companion checks, shared read_size guidance discloses the actual cap and bounded whole-line suggestions within the requested range. Callers choose later reads through the normal validator; no automatic splitting/execution, extra retries or cumulative budget extension.
@@ -7476,6 +7691,8 @@ script_contracts:
     - optional subjects (at most three caller-supplied nonempty names, each at most 160 characters) preserve explicit subject discovery before candidate cutoffs; same-scope Wiki scan is reused for subject and question ranking, graph traversal/embedding budgets stay unchanged, and bounded Source/KU searches merge subject/question lanes into at most 20 candidates per channel; no implicit subject inference or model call
     - explicit-subject fusion ranks literal subject and label coverage then question coverage in existing bounded excerpts/Navigation/capsules, before channel rank; duplicate lane hits select a whole candidate preview using the same priority, keeping excerpt offsets and read binding together; displayed Source excerpt, locator, parse and limitations remain a single selected passage, same-source non-reference preference and alternate locations remain; signals do not certify entity identity or semantic support and empty subjects retain the previous path
     - graph-discovered Wiki candidates outside the bounded Wiki result window retain the canonical title and Navigation from the same scope-checked scan; hybrid lexical fusion does not replace known labels with a filename or lose available navigation, and scanned full text stays internal with no extra scan, model or budget
+    - Loading WG does not initialize a tokenizer. Restricted and private queries never fetch token tables and use the existing estimate when no encoder is loaded.
+    - Without a graph title use the Wiki metadata title. A single-paper Content section may be read for document-level attribution without inventing section-level evidence.
     - shared hybrid Wiki entries use a cited capsule or the existing section selector on the same scanned text; missing sections never produce a fabricated Navigation read action
     - private uses the same actions with private/graph.db, physical path checks and local-only embedding fallback; no public scans or provider calls
     - hybrid_recall 的 intent 必须是 fact/relation/explanation/exploration/lineage；结果只是候选，不形成 identity 或事实断言
@@ -7552,6 +7769,7 @@ script_contracts:
     - python3 .scripts/test_ingest_admin.py
   ingest_common:
     preconditions:
+    - shared 长文保留 Raw 行号与原件，异常英文段按同源 PDF 文本核对，API 在原总预算内为正文指向及关键实验附录分配有界证据，保留条件段优先级。
     - shared resume 复用维护回执前核对 completed 事务及 Hub 图输入摘要哈希；覆盖不足进入原统一维护，覆盖不变的 publication 故障只重试发布，不丢弃既有方向裁决；新 inbox 导致延期时同步父报告及共享回执，保留旧待审动作
     - shared 论文缩减上下文按有界证据段组保留公式、邻接定义和限制，子节可完整容纳时整体选择；总预算与原始行号不变，候选选择不构成语义完整性证明
     - shared resume 对单文件和多文件原批次使用同一对账入口，保留首次文件结果快照并刷新当前事务状态；历史回执只供审计，不作为事实源
@@ -7725,6 +7943,8 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   ingest_paper:
     preconditions:
+    - Agent/API 共享的论文正文应保留支持独立理解的条件、指标与适用边界。程序从锁定书目投影 DOI 和带版本的 arXiv 编号，缺失时留空，提交前核对。
+    - shared 论文校验排除只定位章节标题的正文脚注，版面刊名排除正文中的歧义刊名词。Agent 长文按需提供原行补读入口，API 保留实际取证行与解析异常诊断。
     - shared论文任务内容协议在初始prepare、read和legacy reopen复用；API失败接管保留candidate-id-v2及锁定范围，结构化read返回Wiki/semantic规则、实际scope和可执行read/check/commit。单项/batch/inbox交接给出read入口，不用不可执行符号串作为恢复命令
     - agent-only长文阅读提供有界原始标题目录与精确行范围，截断显式；IMRaD别名命中不证明主题覆盖，语义执行者按目录与证据缺口选择补读，不新增模型轮次或改变API选片权重
     - shared Wiki claim_rules 要求引用覆盖整段主张，跨段依据使用多个脚注或拆句；API格式说明不绑定首个真实handle到虚拟事实，程序仅校验地址，语义执行者核验支持关系；无新增模型轮次
@@ -7750,7 +7970,7 @@ script_contracts:
     - Agent backend 的宿主控制循环独立使用 agent-paper-reading-v4：短文按原始行窗口读完全文，长文批量读取已知关键章节并提供有界结构目录，再按 section miss、证据定位或跨章节依赖回读原 paper.md；该策略不改变 API adapter 的上下文裁剪与调用预算
     - Agent task 可选暴露 node_semantics 的现有 concept/Hub 查询 argv 模板；查询只读 live graph，候选仅帮助复用与导航，节点身份仍须经 resolve 与共享 validator 确认
     - Agent task 的版本化 semantic protocol 必须直接暴露与共享 validator 一致的论文主语谓词分区：论文到 concept 只用研究基础/核心方法/对比方法，论文到 proposition 只用核心创新点/局限性/未来展望，主要研究、方向标签及作者/期刊等机械元数据明确排除；不得只暴露会误导宿主 Agent 的全量已登记谓词列表
-    - paper-agent-workspace-task-v8 的 Agent handoff 直接声明语义槽独立行标题、pipe 字段格式与可解析示例、Raw 脚注示例及空书目字段的 ambiguous 状态；title/venue 按已有 shared validator 归一空白后验证连续值，PDF 普通换行不截短完整题名，缺字或跨无关布局块仍保留未决；Agent/API 的 Wiki 要求共享对象、条件和符号逐项回溯规则，不新增模型调用或把结构 PASS 当作事实正确证明
+    - paper-agent-workspace-task-v9 的 Agent handoff 直接声明语义槽独立行标题、pipe 字段格式与可解析示例、Raw 脚注示例及空书目字段的 ambiguous 状态；title/venue 按已有 shared validator 归一空白后验证连续值，PDF 普通换行不截短完整题名，缺字或跨无关布局块仍保留未决；Agent/API 的 Wiki 要求共享对象、条件和符号逐项回溯规则，不新增模型调用或把结构 PASS 当作事实正确证明
     - Agent validator issue 必须给出 stage、workspace scope、error 与局部 action；Agent 遥测记录源字符数、读取策略、check 次数、首轮/末轮校验结果、修复 scope 与最终 warning，并在原事务 telemetry.agent_ingest.check_history 保留逐轮 validator issues、warnings 与版本；常规返回省略历史明细，不记录或评价宿主推理内容
     - Agent 书目 task 由共享 schema 常量列出合法枚举，schema 错误逐字段定位；读取契约提供一次性协议与分节读取策略，commit 只返回有界验收摘要及完整 state/report 地址，不重复展开 Graph 计划和回执哈希
     - 3.1 在读取 PDF 标题前先查询源文件 SHA-256；精确命中直接 duplicate_found，不调用 MinerU/LLM；MinerU 与书目锁定后再以 normalized text/title+authors+year/DOI/arXiv 做二次去重屏障
@@ -8116,7 +8336,7 @@ script_contracts:
     - failed read_raw actions forward the full error text containing bounded read_size navigation instead of the 300-character summary; they remain failed/unread under CitationGuard, with existing public-only scope and no extra execution or model call
     - ToolDefinition 注册表仅供 API backend 使用；当前宿主 Agent 直接调用确定性入口，不消费该工具 schema
     - 每个 ToolDefinition 的 name、description 与 input_schema 会由 ToolRegistry.schemas 注入 API 模型上下文，合并视为一个运行时提示面
-    - CitationGuard 对成功 read_raw 调用复用 query_actions 的原件引用映射，同时登记请求 locator 与唯一原件路径
+    - CitationGuard 将已读产物与原文分列。成功 read_raw 复用受权地址映射，限定范围只登记实际读取的 locator
     writes: []
     forbidden:
     - 将 API 工具描述或 input schema 漏出提示词位置地图，或把它们错误标为 Agent/shared mode

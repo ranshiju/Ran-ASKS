@@ -178,6 +178,7 @@ python3 .scripts/long_document_plan.py <仓库内 Markdown/TXT 路径>
      - **禁止跨论文串号**：只读本篇 raw 的作者行，不从 related 指向的其他论文复制作者列表（批量摄入时尤其注意）
      - review/group/专利/综述类页面无标准作者行时可省略 `authors` 字段
    - 正文 `> **作者**: ...` 行与 frontmatter `authors` 必须一致
+   - **长论文证据核对**。遇到异常下标，阅读副本会尝试用同篇 PDF 文本核对，原文行号保留。未对齐的段落可能缺字，涉及数字、公式、适用范围时回看原件。按正文引用和附录候选核对实验条件、对照组和限制，脚注定位到支持陈述的正文。不能只引章节标题，也不能将首页正文里的学科用语当作刊名。
    - **本地书目伴随文件优先**：可将 `paper.pdf` 与同名 `paper.ris`/`paper.bib` 一起提供；无同名文件或同名未命中时，同目录共享多记录书目库也可逐篇精确匹配。单份 RIS 或 BibTeX 即可，新事务先校验本地正式记录，同名匹配成功后停止读取共享书目库，也不再寻找第二份文件或做外部交叉验证，零网络、零书目 LLM；期刊/会议正式记录优先于 arXiv，同篇核心字段及发表类型一致时可合并缺失的 DOI/卷期页码，保留逐字段来源；非空矛盾正式记录暂停待核验，未命中/解析失败才进入免费网络查询。本地记录标记为来源自述而非出版社认证，PDF 版本不据此升级。原始书目文件随受管文档包归档，重摄入只复用已归档回执及原件。外部/对话 PDF 导入只自动带入同名伴随文件，共享书目库需明确置于 inbox；孤立 RIS/BIB 不作为论文正文摄入。 本地冲突修正后可 resume 原事务，先复验源/包哈希并复用提取结果；已有 PDF 附带新书目时，统一入口先走 shared 受管增补：保留原件与旧来源历史，限定更新书目和本页机械图关系，全部验证后才清理重复 PDF；新记录可更正已锁定的旧描述字段，旧回执归档而不再作为新记录接受门槛，明确正式 DOI 身份矛盾或事务漂移才阻断。该路径零 HTTP/OCR/LLM，不重生成科学正文；已准备增补遇明确临时写入故障最多自动重试一次，环境失败与书目待核验分别报告，旧事务恢复后继续处理当前新书目。恢复细则见 INBOX 的论文伴随书目节。
    - **免费正式发表书目优先**：新 PDF 事务本地书目未可靠命中后，以 DOI/arXiv 线索查询免费 Crossref/arXiv 服务，或以题名检索并核对题名与作者；未命中时可在原四请求上限内查询一次免费 Semantic Scholar bulk，仅接受有明确会议类型与 DBLP conf 标识的无 DOI 正式会议记录。若S2候选只够身份发现，可在同一四请求预算内经固定NeurIPS官方页面及实际导出入口取回BibTeX，并独立核验正式版本元信息。公开服务 429 保留未决且不自动重试；经确定性核验的正式期刊/会议书目优先于预印本。外部回执随暂存 `source.yaml` 经原事务归档，不直接写 Raw；正式年优先纸本/卷期年，在线日期单列保留，PDF 内容版本不据此升级。成功后 Agent/API 均不再裁决书目；未可靠命中时保持原证据流程，不宣称未发表。旧 re-ingest 只复用已归档外部回执。详见工程指南 §2.1c.1。
    - **论文书目近端证据**：没有已核验外部正式书目时，PDF 第一页同时出现 `received` 与 `published`，frontmatter `date` 取 published year；APS DOI `10.1103/<journal>.<volume>.<article>` 由程序确定性补齐 venue。`ingest_check.py` 会对 source.yaml 的 published/DOI 与结构化 layout venue 候选逐项做精确规范化一致性校验；Wiki venue 不匹配任何可信候选时才报 ERROR，旧 provider 留下的截断标量不得否决同一 Raw layout block 中的完整精确值。
@@ -440,6 +441,8 @@ apply 先检查字段、日期、IR 与引用，再依次复用用户事实归�
 Ingest 时，除来源摘要页外，还应触发的级联页面。
 
 ### academic 论文摄入
+
+论文正文应当能独立解释核心主张。将研究对象、关键做法、适用条件与对应结果写在一起，保留作者归属，区分原文结果、他人工作与本库综合。性能比较须交代指标、基准与实验设置，复杂度须说明固定量、单步或总成本。保留精确脚注供获准复核。锁定书目中已核定的 DOI 与 arXiv 编号由程序回填到 Wiki，版本后缀随原记录保留。没有标识时不猜测。旧导读的文献级归属只供查询，新增摄入仍须通过正文脚注检查。
 
 一篇论文摄入时，除 `paper-summary` 页面外，还应触发：
 
@@ -922,7 +925,7 @@ python3 .scripts/re_ingest.py --manifest            # 全量（忽略版本）
 
 ### 受限结构化输出契约（v9）
 
-**Agent 论文交接与验收（2026-10-12）**：`paper-agent-workspace-task-v8` 保持原产物协议，书目 task 直接列出共享 schema 的合法枚举及空字段的 `ambiguous` 状态；schema 失败按字段返回实际非法值、合法集合与局部修复范围。语义协议直接声明独立成行的 `三元组:`、`概念说明:` 标题、pipe 字段格式与可解析示例；Wiki 协议给出 `[^r1]: raw/path.md#Lx[-Ly]` 脚注示例，并与 API adapter 共享定义、符号、条件和比较基准逐项回溯的要求。结构校验不替代事实核对。`agent-paper-reading-v4` 为全文和章节提供原始来源行号，长文一次读取已明确需要的多个章节，再按具体证据缺口补读；非连续子节不得重编号，证据预算与覆盖责任不变，协议一次读取复用。`--agent-commit` 返回状态、质量问题、Graph 与维护摘要、完整 state/report 地址；详细 Graph 计划和 validator 哈希仍在原事务中，按需读取，不重复展开大型 JSON。API 预算与事实证据门不变。 初始任务、旧任务read和失败接管共用同一Wiki/语义协议；API接管保留原书目schema、backend和锁定scope，单项/batch/inbox给可执行read/check/commit入口。L行坐标统一沿用source_locator的splitlines语义，控制分隔字符不再导致读取/校验错位。长文task提供有界目录和原始范围（仅导航、截断显式），综述按目录与作者主题选择补读，不把IMRaD别名命中当覆盖充分。
+**Agent 论文交接与验收（2026-10-12）**：`paper-agent-workspace-task-v9` 保持原产物协议，书目 task 直接列出共享 schema 的合法枚举及空字段的 `ambiguous` 状态；schema 失败按字段返回实际非法值、合法集合与局部修复范围。语义协议直接声明独立成行的 `三元组:`、`概念说明:` 标题、pipe 字段格式与可解析示例；Wiki 协议给出 `[^r1]: raw/path.md#Lx[-Ly]` 脚注示例，并与 API adapter 共享定义、符号、条件和比较基准逐项回溯的要求。结构校验不替代事实核对。`agent-paper-reading-v4` 为全文和章节提供原始来源行号，长文一次读取已明确需要的多个章节，再按具体证据缺口补读；非连续子节不得重编号，证据预算与覆盖责任不变，协议一次读取复用。`--agent-commit` 返回状态、质量问题、Graph 与维护摘要、完整 state/report 地址；详细 Graph 计划和 validator 哈希仍在原事务中，按需读取，不重复展开大型 JSON。API 预算与事实证据门不变。 初始任务、旧任务read和失败接管共用同一Wiki/语义协议；API接管保留原书目schema、backend和锁定scope，单项/batch/inbox给可执行read/check/commit入口。L行坐标统一沿用source_locator的splitlines语义，控制分隔字符不再导致读取/校验错位。长文task提供有界目录和原始范围（仅导航、截断显式），综述按目录与作者主题选择补读，不把IMRaD别名命中当覆盖充分。
 
 结构化语义任务按后端进入不同 adapter。Query 由 `QUERY_BACKEND=agent|api` 控制，ingest 由 `INGEST_BACKEND=agent|api` 控制，均默认 `agent`。Agent 后端通过 `agent-task-v1` 或其专用 workspace 把受限任务交给当前宿主 Agent；程序物化并校验结果。API 后端通过 `.scripts/llm_structured.py` 调用外部 `LLM_MODEL`，复杂任务可由 DSH、worker 或 sub-agent 组织执行。两后端共用 schema、证据、状态机、机械编译器和提交边界；语义执行主体负责语义质量，确定性内核独立决定结果能否提交。
 

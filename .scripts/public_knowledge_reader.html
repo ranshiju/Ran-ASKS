@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>知识文库</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172f35;--muted:#516965;--sea:#116a60;--line:#d8dfda;--paper:#fffefa;--pale:#e7f2eb}
+body{margin:0;background:#f6f7f2;color:var(--ink);font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+header{background:#13373b;color:white;border-top:5px solid #d7aa6f}
+.wrap{width:min(1300px,94%);margin:auto}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px 0}
+h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,"Songti SC",serif;font-weight:600;line-height:1.37}
+h1{font-size:clamp(22px,2.1vw,31px)}header small{color:#acd4c8;letter-spacing:2px;font:12px ui-monospace,monospace}
+#stats{font-size:14px;color:#e0eeeb}
+button,input,select{font:inherit;color:inherit;background:var(--paper);border:1px solid #c6d2cc;border-radius:6px;padding:8px 13px;max-width:100%}
+button,select{cursor:pointer}button:hover,button:focus-visible,select:hover{border-color:var(--sea);color:var(--sea)}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #d9a052;outline-offset:1px}
+button:disabled{opacity:.45;cursor:default}
+#bar{display:flex;gap:10px;padding:20px 0;align-items:center}
+input{flex:1;min-width:120px}select{max-width:25%}
+#compare{background:var(--sea);color:white;border-color:var(--sea)}
+main{display:grid;grid-template-columns:minmax(300px,31%) minmax(0,1fr);gap:24px;align-items:start}
+aside,article{background:var(--paper);border:1px solid var(--line);border-radius:9px;overflow:hidden;overflow-wrap:anywhere}
+#total{padding:11px 17px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+#results{max-height:68vh;overflow:auto}
+#results button{display:block;text-align:left;border:0;border-radius:0;border-left:4px solid transparent;border-bottom:1px solid var(--line);width:100%;padding:13px 16px 15px;line-height:1.42;font-size:14px}
+#results button:hover,#results [aria-current=true]{background:var(--pale);border-left-color:var(--sea)}
+#results small{display:block;font:12px/2 ui-monospace,monospace;letter-spacing:.5px;color:var(--sea)}
+#reader{display:grid;gap:12px;min-width:0;scroll-margin-top:12px}
+#reader.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+article{padding:clamp(18px,3vw,40px)}.two article{padding:20px}
+.label{color:var(--sea);font-size:13px;letter-spacing:.8px;margin-bottom:14px}
+h2{font-size:clamp(21px,2vw,30px);overflow-wrap:anywhere}.two h2{font-size:21px}
+.body{white-space:pre-wrap;font-size:17px;line-height:1.94;margin:18px 0 15px}
+.topic{padding:3px 10px;margin:0 6px 6px 0;color:var(--sea);background:var(--pale);border:0;font-size:13px}
+.actions{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}.actions button{font-size:13px}
+h3{margin:23px 0 12px;padding-top:16px;border-top:1px solid var(--line);font-size:15px}
+.ref{border-left:3px solid #c6975e;padding:0 0 0 16px;margin:12px 0 18px;color:#364d4a;font-size:14px}
+.ref strong{display:block;color:var(--ink);font-family:Georgia,serif;font-size:16px;margin:4px 0}
+a{color:var(--sea);text-underline-offset:3px}.hint{font-size:13px;color:var(--muted);margin-top:18px}
+footer{border-top:1px solid var(--line);font-size:12px;color:var(--muted);padding:18px 0 26px;margin-top:26px}
+#empty{padding:25px;grid-column:1/-1}
+@media(max-width:800px){header .wrap{display:block;padding:14px 0}#stats{margin-top:6px}#bar{flex-wrap:wrap;padding:12px 0;gap:6px}
+input{flex-basis:100%}select{flex:1;min-width:85px;max-width:49%}button,select{padding:7px;font-size:13px}
+main,#reader.two{grid-template-columns:1fr;gap:12px}#results{max-height:220px}.body{font-size:16px}}
+</style>
+<header><div class="wrap"><div><small id="edition"></small><h1></h1></div><div id="stats"></div></div></header>
+<div class="wrap">
+<div id="bar">
+<input type="search" aria-label="检索" placeholder="检索概念、题名、作者、年份或 DOI">
+<select id="topic" aria-label="按主题筛选"><option value="">全部主题</option></select>
+<select id="kind" aria-label="按类型筛选"><option value="">全部类型</option></select>
+<button id="reset">重置</button><button id="compare" disabled>并排比较</button>
+</div>
+<main><aside><div id="total" aria-live="polite"></div><div id="results"></div></aside><section id="reader" aria-live="polite"></section></main>
+<footer></footer>
+</div>
+<script type="application/json" id="data">__EDITION_JSON__</script>
+<script>
+"use strict";
+const $ = sel=>document.querySelector(sel);
+const lib=JSON.parse($("#data").textContent), works=new Map(lib.works.map(w=>[w.id,w]));
+const kindNames={paper:"论文导读",statement:"知识单元",question:"研究问题",comparison:"比较",review:"综述"};
+const roleNames={summary:"文献概括",author_claim:"作者主张",interpretation:"编者解读",conjecture:"猜想",open:"待解问题",synthesis:"综合整理"};
+function node(tag,str,cls){const el=document.createElement(tag);el.textContent=str;if(cls)el.className=cls;return el}
+function button(str,act,cls){const el=node("button",str,cls);el.onclick=act;return el}
+function link(str,url){const el=node("a",str);el.href=url;el.target="_blank";el.rel="noopener noreferrer";return el}
+const topic=$("#topic"),kind=$("#kind"),q=$("input"),reader=$("#reader"),results=$("#results"),compare=$("#compare");
+const topics=[...new Set(lib.entries.flatMap(e=>e.topics))].sort((a,b)=>a.localeCompare(b,"zh"));
+document.title=$("h1").textContent=lib.title;
+$("#edition").textContent="ASKS   /   "+lib.edition;
+$("#stats").textContent=lib.works.length+" 篇文献　·　"+topics.length+" 个主题　·　"+lib.entries.length+" 条知识";
+$("footer").append(node("p",lib.rights));
+if(lib.rights.includes("CC BY-NC 4.0"))$("footer").append(link("CC BY-NC 4.0 许可条款","https://creativecommons.org/licenses/by-nc/4.0/legalcode"));
+for(const t of topics)topic.add(new Option(t,t));
+for(const k of new Set(lib.entries.map(e=>e.kind)))kind.add(new Option(kindNames[k],k));
+const index=lib.entries.map(e=>({e,text:[e.id,e.title,e.body,...e.topics,...e.citations.flatMap(c=>{const w=works.get(c.work);return [w.id,w.title,...w.authors,w.year,w.venue,w.doi,w.arxiv]})].join(" ").toLowerCase()}));
+let current=lib.entries.find(e=>"#"+e.id===location.hash)||lib.entries[0],pinned=null,paired=false;
+function card(e){
+ const box=node("article","");
+ box.append(node("div",[e.id,kindNames[e.kind],roleNames[e.role]].join("   /   "),"label"),node("h2",e.title),node("p",e.body,"body"));
+ for(const t of e.topics)box.append(button(t,()=>{q.value="";topic.value=t;kind.value="";refresh();if(innerWidth<801)topic.scrollIntoView()},"topic"));
+ const actions=node("div","","actions");
+ actions.append(button(pinned===e?"取消固定":"固定此条用于比较",()=>{pinned=pinned===e?null:e;paired=false;refresh()}));
+ if(!paired)actions.append(button("复制引文",async ev=>{
+   const text=e.citations.map(c=>{const w=works.get(c.work);return [w.authors.join(", "),w.title,w.venue,w.year,w.doi?"https://doi.org/"+w.doi:"",w.arxiv?"arXiv:"+w.arxiv:""].filter(Boolean).join(". ")}).join("\n");
+   const b=ev.currentTarget;
+   try{await navigator.clipboard.writeText(text);b.textContent="已复制"}catch{const area=node("textarea",text);area.readOnly=true;area.style.width="100%";actions.append(area);area.select();b.remove()}
+ }));
+ box.append(actions,node("h3","文献出处"));
+ for(const c of e.citations){
+   const w=works.get(c.work),ref=node("div","","ref");
+   ref.append(node("div",w.authors.join(", ")),node("strong",w.title),node("div",[w.venue,w.year].filter(Boolean).join(" · ")),node("div",w.version+" · "+c.location));
+   if(w.doi)ref.append(link("DOI  "+w.doi,"https://doi.org/"+w.doi));
+   if(w.arxiv)ref.append("  ",link("arXiv  "+w.arxiv,"https://arxiv.org/abs/"+w.arxiv));
+   box.append(ref);
+ }
+ box.append(node("p","本版仅收录整理内容。核对原话、条件和未列出的数值时，请查阅对应版本的原文。","hint"));
+ __CONCEPTS__return box;
+}
+function refresh(){
+ const terms=q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+ const hits=index.filter(({e,text})=>(!kind.value||kind.value===e.kind)&&(!topic.value||e.topics.includes(topic.value))&&terms.every(t=>text.includes(t))).map(x=>x.e);
+ if(!hits.includes(current))current=hits[0];
+ if(!current||current===pinned||!pinned)paired=false;
+ compare.disabled=!current||!pinned||current===pinned;
+ compare.textContent=paired?"退出比较":pinned?"与 "+pinned.id+" 比较":"并排比较";
+ $("#total").textContent=hits.length+" 条结果"+(pinned?"　已固定 "+pinned.id:"");
+ results.replaceChildren();reader.replaceChildren();reader.classList.toggle("two",paired);
+ for(const e of hits){
+    const b=button(e.title,()=>{current=e;paired=!!pinned&&pinned!==e;refresh();if(innerWidth<801)reader.scrollIntoView()});
+    b.prepend(node("small",e.id+"  /  "+kindNames[e.kind]+"  /  "+works.get(e.citations[0].work).year));
+    b.setAttribute("aria-current",String(e===current));results.append(b);
+ }
+ if(!current){const msg=node("article","本版未找到相符条目。可以缩短检索词或清除筛选。");msg.id="empty";reader.append(msg);return}
+ if(paired)reader.append(card(pinned));
+ reader.append(card(current));
+ try{history.replaceState(null,"","#"+current.id)}catch{}
+}
+for(const el of [q,topic,kind])el.oninput=()=>{paired=false;results.scrollTop=0;refresh()};
+$("#reset").onclick=()=>{q.value=topic.value=kind.value="";pinned=null;current=lib.entries[0];paired=false;results.scrollTop=0;refresh()};
+compare.onclick=()=>{paired=!paired;refresh()};
+__EXPLORE__refresh();
+</script>
+</html>

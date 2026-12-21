@@ -94,14 +94,14 @@ WIKI_DELIMITER = "<<<WIKI>>>"
 SLOTS_DELIMITER = "<<<SLOTS>>>"
 BIBLIOGRAPHIC_DELIMITER = "<<<BIBLIOGRAPHIC>>>"
 AGENT_WORKSPACE_PROTOCOL = "paper-agent-workspace-v1"
-AGENT_WORKSPACE_TASK_VERSION = "paper-agent-workspace-task-v8"
+AGENT_WORKSPACE_TASK_VERSION = "paper-agent-workspace-task-v9"
 AGENT_READING_CONTRACT_VERSION = "agent-paper-reading-v4"
 AGENT_BIBLIOGRAPHIC_PROTOCOL = "evidence-bibliography-v1"
 AGENT_FULL_TEXT_MAX_CHARS = 40_000
 AGENT_READING_BATCH_MAX_CHARS = 18_000
 AGENT_VALIDATION_RECEIPT_VERSION = "paper-agent-validation-receipt-v1"
 BIBLIOGRAPHIC_VALIDATOR_VERSION = "bibliographic-review-validator-v4"
-WIKI_VALIDATOR_VERSION = "paper-wiki-validator-v2"
+WIKI_VALIDATOR_VERSION = "paper-wiki-validator-v3"
 SEMANTIC_VALIDATOR_VERSION = "paper-semantic-validator-v3"
 GRAPH_PREFLIGHT_VALIDATOR_VERSION = "graph-plan-preflight-v2"
 BIBLIOGRAPHIC_CANDIDATE_PROVIDER_VERSION = "bibliographic-candidate-provider-v13"
@@ -111,9 +111,11 @@ PAPER_CLAIM_QUALIFICATION_RULES = (
     "论断强度写在正文或 proposition 中，不把或许/应该/大概拼接为新谓词；应该可能表示规范要求，大概可能表示数值近似，须按原文语义表达。摄入模型没有把握或原文无依据的关系应留待核实或省略，不能靠添加可能来补救。",
 )
 PAPER_WIKI_CLAIM_RULES = (
+    "让 Content 脱离原件仍能解释和比较核心结果。在主张附近写明研究对象、关键做法与适用条件，区分作者结果、引用他人成果和本库解释。比较或量化结论交代指标、基准和实验设置。复杂度写清固定量和计算范围，区分单步与总成本，原文未给出的条件留作缺口。",
     "先核验原文支持再选择脚注：引用集合须覆盖整段的每项主张，依据分散时增加多个脚注或拆句；研究方向引用对象、问题和方法的正文证据，作者行只支持作者身份。",
     "定义、等式、定理和性能结论逐项回溯来源，保留对应对象、符号、条件与比较基准。",
     "同文出现的不同映射、算子或近似量分别核验；只陈述所引原文实际给出的性质，证据不足时缩减或删去。",
+    "脚注请指向包含论据的正文行，不能只引章节标题。核查正文依赖的附录和实验限制，区分全系统与拆分后的结果。阅读副本若出现错字或公式疑点，回查原件，无法核实的结论不写。",
     "结构、脚注与 Graph 校验通过不替代来源事实核对。",
     *PAPER_CLAIM_QUALIFICATION_RULES,
 )
@@ -1312,6 +1314,14 @@ def _layout_venue_candidates(blocks: list[dict], doi: str = "", year: str = "") 
                 if not match:
                     continue
                 value = " ".join(match.group(0).split()).strip(" .,;")
+                if re.match(r"^(?:nature|science|cell)\b", value, re.I):
+                    # These journal names are common prose nouns. Require a
+                    # publication line or an explicit publication cue.
+                    prefix = line.strip()[:match.start()].strip()
+                    if prefix and not re.search(r"(?:published in|accepted by|cite as:?|journal:)\s*$", prefix, re.I):
+                        continue
+                    if not re.fullmatch(r"(?:Nature|Science|Cell)(?:\s+[A-Z][A-Za-z-]+){0,4}|[A-Z ]+", value):
+                        continue
                 key = _bibliographic_text_key(value)
                 if value and key not in seen:
                     seen.add(key)
@@ -1568,14 +1578,35 @@ def aps_venue_from_doi(doi: str, year: str = "") -> str:
     return f"{journal} {volume}, {article}{suffix}"
 
 
+def _paper_identifiers(bibliography):
+    """Only project adjudicated identifiers, including the supplied preprint version."""
+    review = bibliography.get("review") or {}
+    if review.get("locked") is not True or review.get("status") not in {"clean", "corrected"}:
+        return {}
+    patterns = {"doi": r"10\.\d{4,9}/[-._;()/:A-Za-z0-9]+",
+                "arxiv_id": r"(?:\d{4}\.\d{4,5}|[a-zA-Z.-]+/\d{7})(?:v[1-9]\d*)?"}
+    return {key: value for key, pattern in patterns.items()
+            if isinstance(value := bibliography.get(key), str) and re.fullmatch(pattern, value)}
+
+
+def _project_paper_identifiers(markdown, bibliography):
+    front = re.match(r"\A---\n(.*?)\n---(?:\n|$)", markdown, re.S)
+    if not front:
+        return markdown
+    header = re.sub(r"(?m)^(?:doi|arxiv_id|arxiv):[^\n]*(?:\n|$)", "", front[1]).rstrip()
+    for key, value in _paper_identifiers(bibliography).items():
+        header += f"\n{key}: {json.dumps(value)}"
+    return markdown[:front.start(1)] + header + markdown[front.end(1):]
+
+
 def apply_bibliographic_frontmatter(markdown: str, bibliography: dict | None) -> str:
-    """把已锁定书目的 title/authors/year/venue 回填到骨架或 LLM wiki。
+    """把已锁定的题录和可选标识回填到论文骨架和最终正文。
 
     这里只引用 state 中的锁定结果，避免 skeleton、wiki、graph 再次从 paper.md
     各自解析作者，从而杜绝机构片段被再次当作作者。
     """
     if not bibliography:
-        return markdown
+        return _project_paper_identifiers(markdown, {})
     updated = markdown
     title = str(bibliography.get("title") or "").strip()
     if title:
@@ -1617,7 +1648,7 @@ def apply_bibliographic_frontmatter(markdown: str, bibliography: dict | None) ->
             updated,
             count=1,
         )
-    return updated
+    return _project_paper_identifiers(updated, bibliography)
 
 
 def salvage_wiki_without_delimiter(text: str) -> str:
@@ -1893,6 +1924,29 @@ def _record_semantic_quality_warnings(state: dict, warnings: list[dict]) -> None
     _sync_quality_status(state)
 
 
+def repair_layout_venue(bibliography):
+    """Reject an archived prose match only if its actual source block survives."""
+    repaired = dict(bibliography)
+    venue = str(repaired.get("venue") or "")
+    evidence = dict(repaired.get("evidence") or {})
+    if (re.match(r"^(?:nature|science|cell)\b", venue, re.I)
+            and str(evidence.get("venue", "")).startswith("pdf_layout_front_matter.")
+            and not repaired.get("external_receipt")
+            and repaired.get("front_matter_blocks")):
+        blocks = [dict(b, evidence=f"pdf_layout_front_matter.page{b.get('page')}.block{b.get('block')}")
+                  for b in repaired["front_matter_blocks"] if isinstance(b, dict) and b.get("text")]
+        if not any(b["evidence"] == evidence["venue"] and venue in " ".join(b["text"].split()) for b in blocks):
+            return repaired, ""
+        venues = _layout_venue_candidates(blocks)
+        if not any(v["value"].casefold() == venue.casefold() for v in venues):
+            repaired["venue"] = ""
+            evidence.pop("venue", None)
+            repaired["evidence"] = evidence
+            repaired["layout_candidates"] = {**(repaired.get("layout_candidates") or {}), "venues": venues}
+            return repaired, venue
+    return repaired, ""
+
+
 def repair_archived_bibliography(bibliography: dict, md_text: str) -> tuple[dict, list[dict]]:
     """Repair deterministic defects in a runtime copy; archived Raw stays immutable."""
     repaired = dict(bibliography or {})
@@ -1905,6 +1959,11 @@ def repair_archived_bibliography(bibliography: dict, md_text: str) -> tuple[dict
             "field": "title", "reason": "publisher_header_removed",
             "before": title, "after": cleaned_title,
         })
+
+    repaired, venue = repair_layout_venue(repaired)
+    if venue:
+        corrections.append({"field": "venue", "reason": "unsupported_prose_venue",
+                            "before": venue, "after": ""})
 
     selected = [str(author).strip() for author in repaired.get("authors") or [] if str(author).strip()]
     expected = _repeated_title_authors(md_text)
@@ -4674,11 +4733,16 @@ def _agent_reading_contract(paper_md: Path, workspace: dict | None = None) -> di
         "--source-lines", "--source-path", shlex.quote(source_base),
     ]
     batches = []
+    import read_paper
+    reading_details = {}
+    view = read_paper.evidence_view(source_text, paper_md, reading_details)
+    if view != source_text:
+        command_prefix.append("--evidence-view")
     if mode == "full":
         first_line = 1
         line_number = 0
         output_chars = 0
-        for line_number, line in enumerate(sl.split_source_lines(source_text), 1):
+        for line_number, line in enumerate(sl.split_source_lines(view), 1):
             cost = len(f"<{source_base}#L{line_number}> {line}\n")
             if output_chars and output_chars + cost > AGENT_READING_BATCH_MAX_CHARS:
                 batches.append({"start_line": first_line, "end_line": line_number - 1,
@@ -4695,16 +4759,15 @@ def _agent_reading_contract(paper_md: Path, workspace: dict | None = None) -> di
                 "--end-line", str(batch["end_line"]),
             ])
     else:
-        import read_paper
         hits = read_paper.extract_sections(
-            paper_md, AGENT_READING_SECTIONS, source_lines=True, source_path=source_base,
+            paper_md, AGENT_READING_SECTIONS, source_lines=True, source_path=source_base, text=view,
         )[0] if paper_md.is_file() else []
         sizes = {requested: len(content) + len(title) + len(requested) + 16
                  for requested, title, content in hits}
         if not hits and not any(line.lstrip().startswith("## ") for line in source_text.splitlines()):
             sizes[AGENT_READING_SECTIONS[0]] = sum(
                 len(f"<{source_base}#L{number}> {line}\n")
-                for number, line in enumerate(sl.split_source_lines(source_text[:9000]), 1)
+                for number, line in enumerate(sl.split_source_lines(view[:9000]), 1)
             )
         selected = []
         output_chars = 0
@@ -4725,8 +4788,13 @@ def _agent_reading_contract(paper_md: Path, workspace: dict | None = None) -> di
     section_command = batches[0]["command"] if batches else " ".join(command_prefix + ["--full"])
     outline = {}
     if mode == "adaptive_sections" and paper_md.is_file():
-        import read_paper
         outline = read_paper.section_outline(paper_md, source_path=source_base)
+        _, supplements = ic._paper_supplements(view, source_base)
+        if supplements:
+            outline["supplement_candidates"] = [
+                {"heading_line": h, "evidence_line": k, "command": " ".join(command_prefix + [
+                    "--full", "--start-line", str(k), "--end-line", str(k)])}
+                for h, k in supplements]
         outline["command"] = " ".join(command_prefix + ["--outline"])
         if outline["next_offset"] is not None:
             outline["next_command"] = " ".join(command_prefix + [
@@ -4734,6 +4802,7 @@ def _agent_reading_contract(paper_md: Path, workspace: dict | None = None) -> di
             ])
     return {
         **({"outline": outline} if outline else {}),
+        **reading_details,
         "version": AGENT_READING_CONTRACT_VERSION,
         "mode": mode,
         "source_character_count": source_chars,
@@ -6910,13 +6979,20 @@ def step_validate_wiki(state: dict) -> list[str]:
         errors.append("缺少 ## 研究方向定位")
     elif not direction_section.raw_citations:
         errors.append("研究方向定位没有精确 Raw locator 脚注")
-    expected_venue = str((state.get("bibliographic_meta") or {}).get("venue") or "").strip()
-    if expected_venue:
+    bibliography = state.get("bibliographic_meta") or {}
+    expected_venue = str(bibliography.get("venue") or "").strip()
+    identifiers = _paper_identifiers(bibliography)
+    if wiki_path.is_file():
         try:
             frontmatter = yaml.safe_load(wiki_path.read_text(encoding="utf-8").split("---", 2)[1]) or {}
         except (OSError, IndexError, yaml.YAMLError):
             frontmatter = {}
-        if str(frontmatter.get("venue") or "").strip() != expected_venue:
+        if not isinstance(frontmatter, dict):
+            frontmatter = {}
+        for key in ("doi", "arxiv_id", "arxiv"):
+            if frontmatter.get(key) != identifiers.get(key):
+                errors.append(f"Wiki {key} 与 locked bibliography 不符")
+        if expected_venue and str(frontmatter.get("venue") or "").strip() != expected_venue:
             errors.append("Wiki venue 未按 locked bibliography 回填")
     _record_api_validation(state, "wiki", errors)
     return errors

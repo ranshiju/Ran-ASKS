@@ -411,6 +411,67 @@ def _paper_condition_evidence(text: str, raw_source: str | None, budget: int = 6
     return (header + render(sorted(selected)), sorted(set(anchors))) if selected else ("", [])
 
 
+def _paper_supplements(text: str, raw_source: str | None, budget: int = 3400):
+    """Select cited appendix sections and experimental limits, skipping the bibliography."""
+    from read_paper import prose_indices
+
+    lines = text.splitlines()
+    refs = _paper_reference_start(lines)
+    headings = [(i, line.lstrip("# ").strip()) for i, line in enumerate(lines)
+                if re.match(r"^#{1,6}\s", line)]
+    candidates = []
+    start = None
+    for index, (i, title) in enumerate(headings):
+        explicit = re.match(r"^(?:appendi(?:x|ces)\b|supplement(?:ary)?\b|附录|补充材料)", title, re.I)
+        letter = re.match(r"^(?:Appendix\s+)?([A-Z](?:\.\d+)*)[.:\s]+", title)
+        if not explicit and not (letter and (start is not None or (refs is not None and i > refs))):
+            continue
+        if start is None:
+            start = i
+            body = "\n".join(lines[:min(i, refs if refs is not None else i)])
+        if (refs is not None and start < refs <= i) or re.search(r"references|bibliography|参考文献", title, re.I):
+            continue
+        stop = headings[index+1][0] if index+1 < len(headings) else len(lines)
+        if refs is not None and i < refs:
+            stop = min(stop, refs)
+        cited = letter and re.search(
+            r"(?:appendi(?:x|ces)|supplement|附录|section|§)\s*" + re.escape(letter[1]) + r"(?![\w.]\d|\w)", body, re.I)
+        score = (3 if cited else 0) + (4 if re.search(
+            r"limit|ablation|benchmark|scal(?:e|ing)|larger|experiment|条件|限制|消融|规模|实验", title, re.I) else 0)
+        if re.search(r"ablation|limit|larger|消融|局限", title, re.I):
+            score += 3
+        if score or explicit:
+            candidates.append((-score, i, stop))
+    chosen = []
+    parts = []
+    def render(k):
+        return f"<{raw_source}#L{k+1}> {lines[k]}" if raw_source else lines[k]
+
+    for _, i, stop in sorted(candidates):
+        header = render(i)
+        best = None
+        for k in prose_indices(lines, i + 1, stop):
+            line = lines[k].strip()
+            if re.match(r"^(?:\[\d+\]\s+|(?:fig(?:ure)?\.?|table)\s*\d+[.:]|[图表]\s*\d+[：:])", line, re.I):
+                continue
+            part = header + "\n" + render(k)
+            if len(part) + 2 > budget:
+                continue
+            limit = re.search(r"\b(?:however|limited to|only if|except|cannot|too many|fails? to|"
+                              r"does not|did not|restricted to)\b|仅限|但是|然而|无法|不适用", line, re.I)
+            result = re.search(r"\b(?:table\s+\d+|outperforms?|improves?|decreases?|achieves?|"
+                               r"we (?:find|observe|show))\b|表\s*\d+|结果显示|优于", line, re.I)
+            rank = 2 * bool(limit) + bool(result)
+            if best is None or rank > best[0]:
+                best = rank, k, part
+        if best is not None:
+            _, k, part = best
+            parts.append(part)
+            chosen.append((i + 1, k + 1))
+            budget -= len(part) + 2
+    return "\n\n".join(parts), chosen
+
+
 def build_source_context(kind: str, text: str, *, source_path: Path | str | None = None,
                          force_reduced: bool = False, diagnostics: dict | None = None,
                          raw_source: str | None = None) -> str:
@@ -448,7 +509,11 @@ def build_source_context(kind: str, text: str, *, source_path: Path | str | None
             offset += count
         return result
 
-    if len(text) <= profile["full_text_max_chars"] and (
+    full = len(text) <= profile["full_text_max_chars"]
+    if kind == "paper" and "<sub>" in text:
+        import read_paper
+        text = read_paper.evidence_view(text, source_path, details)
+    if full and (
             not force_reduced or kind == "paper"):
         if raw_source is not None:
             import wiki_locator
@@ -462,7 +527,7 @@ def build_source_context(kind: str, text: str, *, source_path: Path | str | None
             try:
                 import read_paper
                 hits, misses, _total = read_paper.extract_sections(
-                    Path(source_path), list(profile["sections"]))
+                    Path(source_path), list(profile["sections"]), text=text)
             except (OSError, ValueError):
                 details["extraction_status"] = "unavailable"
         sections = []
@@ -480,14 +545,13 @@ def build_source_context(kind: str, text: str, *, source_path: Path | str | None
                            reference_start_line=reference_start)
         conditions, condition_lines = _paper_condition_evidence(text, raw_source)
         details["condition_evidence_lines"] = condition_lines
-        if conditions:
-            remaining_profile = {
-                **profile,
-                "reduced_context_max_chars": profile["reduced_context_max_chars"] - len(conditions) - 2,
-            }
-            regular = _assemble_reduced_context(remaining_profile, annotate_sections(sections))
-            return finish(conditions + ("\n\n" + regular if regular else ""))
-        return finish(_assemble_reduced_context(profile, annotate_sections(sections)))
+        supplement, selected = _paper_supplements(text, raw_source)
+        details["supplement_lines"] = selected
+        extra = [part for part in (conditions, supplement) if part]
+        remaining = profile["reduced_context_max_chars"] - sum(len(part)+2 for part in extra)
+        regular = _assemble_reduced_context(
+            {**profile, "reduced_context_max_chars": remaining}, annotate_sections(sections))
+        return finish("\n\n".join(extra + ([regular] if regular else [])))
 
     if kind == "document":
         sections = _extract_markdown_sections(text, profile["sections"])

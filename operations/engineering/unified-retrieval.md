@@ -2,11 +2,45 @@
 
 2026-10-29，N3 首批已交付。用户明确本轮以机制改革为主，历史“耗时≤70%”不再作为本轮主要目标或放行门槛。
 
+<a id="conditional-access"></a>
+## 学术查询的来源权限和引用
+
+本机原有查询无需配置。运行环境可为当前主体和用途设置 `ASKS_QUERY_ACCESS`，值为受信任的本机 JSON 文件绝对路径。每个宿主进程使用其自己的权限，切换主体须隔离进程和会话存储。模型、文献和请求参数无权选择或修改该文件。部署端负责鉴权、书目和原件版本配对、授权审查及文件系统隔离。配置缺失时沿用本地默认权限，受限服务应在启动前确认配置已设置。配置无效或分发包校验失败时查询报错。该边界仅适用于查询工具，不授权公开其他命令、Shell、摄入、项目数据或会话目录。
+
+以下示例中的目录、编号和摘要值需换成实际值。分发包校验使用 `wg.py public-knowledge verify` 的 sha256，原文使用对应文件字节的 SHA-256。版本和开放范围保存在部署方，分发包不携带绑定。
+
+```json
+{
+  "schema": "query-access-v1",
+  "scope": "reader-group/research",
+  "edition": {"directory": "/srv/editions/demo", "sha256": "<reviewed library sha256>"},
+  "raw": {
+    "L1": {"locator": "academic/raw/papers/demo.md#L2-L9", "sha256": "<file sha256>"},
+    "L2": "restricted"
+  }
+}
+```
+
+- 仅挂载一个审阅过的版本时，省略 `raw` 即可全部按未随包提供处理。未列出的文献为 `not_distributed`。明确禁止为 `restricted`。都不访问原件。没有分发包时可省略 `edition`。
+- 只有在本工作区学术 Wiki、KU、问题及公共图等也获准时才设 `workspace_products: true`。此时本地引用用完整仓库相对原文路径作键，未列出默认禁止。按设计未分发可显式填 `not_distributed`。配置生效时不搜索 Source 全文索引、目录或远程向量。受限原件仅支持每篇一个学术 Markdown/TXT 行范围及其子范围，拒绝别名和软链接。仅通过校验的快照用于截取。给定范围须获准处理对应文件以核对摘要。默认本地原件与 companion 仍用原有受管读取。
+- 和本地一样调用 `wg.py hybrid-recall '问题' --subject '甲' --subject '乙'`、`wg.py ku-search '问题'`，按命中项的 `read_action/read_input` 继续。分发条目的地址为 `edition:版本名:条目编号`，可直接交给 `wg.py ku-read`。读取不依赖预设问答、Graph 或原件。Wiki 仍用 `read-section`。授权的 `available` 只表明此版本可以按给定 `read_input` 核对，`read-raw` 重验后才返回具体范围。故障分为 `missing`、`invalid_source`、`invalid_range`、`version_mismatch`。本地 `not_checked` 表示没有逐条核查原件可读性。
+- 已读产物使用 `product_citation.id` 的 K 编号，关联地址、内容版本、来源与角色。分发条目内含书目和公开位置，Wiki 保留已有题录和脚注，KU 保留现有修订和依据。摘要缺项不补造。API 返回 `product_catalog`，引用检查中 `product_read` 只涉及产物，`mixed` 同时含原文与产物，原有 `verified` 仍限已读原文地址。范围核对不判语义支持。权限清单变化后原会话不能续用。API 受控回放和命令行回归见 `test_query_evidence.py`。
+
+### 受管原件接入
+
+操作步骤见[接收、核对和撤回原件](../PUBLIC_KNOWLEDGE.md#接收核对和撤回原件)。绑定 Source-first 来源时，清单授权该来源在本机进行文件完整性核对，披露范围仍限给定行。获准文本在 `academic/raw/sources/` 下时，先核对清单中的文本摘要，再复用 `binding_for_target` 核对受管回执、解析文本和原件。原件或绑定失效返回 `invalid_source`。成功时返回来源与解析版本，`source_path` 表示原件，`read_path` 表示实际文本。原件路径不构成全文、PDF 或其他范围的读取及引用许可。
+
+WG 启动不初始化分词器。受限查询与 private 查询不会下载词表，已有的编码器可直接使用，否则沿用按字符数估算 token 的路径。无须在分发包中附带模型缓存。
+
+### 只有论文页时的读取与溯源
+
+图中缺少页面时使用同次扫描的 Wiki 题名，文件名仍可匹配。论文只命中导航或研究方向时，优先给出可用的 Content 阅读地址。阅读时从同一文件版本取得题录和章节。成功读取后 `attribution=section_footnotes` 记录该节已有的原文地址。历史单篇导读若具备有效的题名、作者、日期、唯一学术来源和现行状态，且 Content 有正文并无悬空脚注，可获 `document_only` 产物引用。保留空的 `raw_citations`，不把文献链接改造成段落定位。多来源、归属不明或仅有标题的内容不适用。两者都不代表读过原文。
+
 ## 本轮目标与验收
 
 让普通 `hybrid_recall` 同时发现 Source、Statement、Question 与 Wiki；图继续负责导航关联。
 调用方按候选的类型和读取动作下钻，不再默认所有知识必须先变成 Wiki 或图节点。
-KU 保留条件、草稿/猜想状态与未决项，真正事实证据仍来自 Raw。
+KU 保留条件、草稿/猜想状态与未决项，直接核实原文时读取获准的 Raw。
 
 1. shared 联合入口：复用已有 Wiki/Graph 导航排序及 Source/KU 索引，先按共享字面相关性排序，再按各路名次融合；
    每个来源版本合并重复片段，KU 保持独立身份，不把多路命中当成证据增强。
@@ -29,8 +63,8 @@ KU 保留条件、草稿/猜想状态与未决项，真正事实证据仍来自 
 
 ## 普通查询入口与读取协议
 
-工具回执的usage由程序按成功执行的动作确定：搜索/Wiki/Graph输出是navigation，Raw读取是
-source_material，完整KU读取是knowledge；API计算为result。详见[用途契约](artifact-use-contracts.md)。
+工具回执的usage由程序按成功执行的动作确定：搜索、Wiki 导航与 Graph 输出是 navigation，Raw读取是
+source_material，带产物回执的 Wiki 正文、条目与完整 KU 是 knowledge；API计算为result。详见[用途契约](artifact-use-contracts.md)。
 角色不由候选正文的自称决定，失败读取不标记为来源。用途说明随wg/API/DSH交付，
 不改既有kind、身份、内容、地址或引用白名单。已知相关Raw地址可直接核对当前问题，
 无须为了消除导航噪声或补全候选元数据而遍历全部KU/Wiki。
@@ -89,7 +123,7 @@ Agent、API意图计划、API工具及DSH共用此可选参数。Wiki在同一�
 
 成本：同次Wiki扫描复用，新增内存排名；每个Source/KU通道最多执行4次已有有界搜索，而不是保持单次索引/绑定读取成本。`channels.queries/search_count`披露所尝试分路；分路失败保留其他可用结果并报告问题。没有新增语义API或embedding请求、持久索引和控制循环。是否减少实际取证成本需完整任务验证。
 
-主体分路保留发现机会，不保证最终小topk包含每个主体；比较题若缺一侧，由调用方定向补查。标题包含主体不保证问题相关，完整题名可能也是另一标题的字面子串；局部预览可能遗漏跨片段条件，未命中不证明资料缺失。仍需读取Raw核验身份、条件与支持范围。
+主体分路保留发现机会，不保证最终小topk包含每个主体；比较题若缺一侧，由调用方定向补查。标题包含主体不保证问题相关，完整题名可能也是另一标题的字面子串；局部预览可能遗漏跨片段条件，未命中不证明资料缺失。按需读取获准的Raw核验身份、条件与支持范围。
 
 ## 排名、预算与失败边界
 

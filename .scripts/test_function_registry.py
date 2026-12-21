@@ -25,7 +25,13 @@ def test_registry_and_runtime_have_exact_coverage():
     data = registry.load_registry()
     assert registry.validate_registry(data) == []
     assert registry.validate_runtime(data) == []
-    assert len(data["functions"]) == 43
+    assert len(data["functions"]) == 45
+    edition = data["functions"]["knowledge.public_knowledge"]
+    assert edition["bindings"]["wg"] == ["public-knowledge"]
+    assert edition["backends"] == ["agent", "api"]
+    prep = data["functions"]["academic.project_prep"]
+    assert prep["backends"] == ["agent"] and prep["allowed_callers"] == ["main_agent"]
+    assert prep["bindings"]["wg"] == ["project-prep"]
     assert data["functions"]["system.workspace_checkpoint"]["backends"] == ["agent", "api"]
     assert data["functions"]["academic.author_works"]["control_owners"] == ["code"]
     assert data["functions"]["academic.citing_papers"]["control_owners"] == ["code"]

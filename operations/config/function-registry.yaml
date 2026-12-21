@@ -310,6 +310,41 @@ functions:
         manuscript-evaluation: [general]
       executor: host_agent
 
+  knowledge.public_knowledge:
+    title: 独立线上知识系统
+    summary: 本地盘点文献，校验经选编的清单，生成独立只读版本，按主题查找、并列阅读并溯源到文献。独立于代码更新，无自动上传。
+    kind: function
+    audience: [user, agent]
+    control_owners: [code]
+    allowed_callers: [main_agent, api_controller, pipeline]
+    backends: [agent, api]
+    effects: [read, project]
+    maturity: preview
+    bindings:
+      route_capabilities:
+        public-knowledge: [general]
+      wg: [public-knowledge]
+      cli: [.scripts/public_knowledge.py]
+    protocols: [public-knowledge-v1, public-knowledge-v2]
+
+  academic.project_prep:
+    title: 项目准备
+    summary: 科研项目申请先核对与摄入相关材料，再由宿主依据成果或已有构想凝练标题与核心科学问题，随时列出补充材料及来源 URL，按申报目录接续。
+    kind: function
+    audience: [user, agent]
+    control_owners: [host_agent, code]
+    allowed_callers: [main_agent]
+    backends: [agent]
+    effects: [read, temp, project, remote]
+    maturity: preview
+    states: [research, workspace]
+    bindings:
+      route_capabilities:
+        project-prep: [general]
+      wg: [project-prep]
+      cli: [.scripts/project_prep.py]
+    protocols: [project-prep-v1, agent-task-v1]
+
   academic.author_works:
     title: 作者成果检索与统计
     summary: 离线联合作者关联、规范化姓名及Raw来源前置信息，返回有覆盖说明的成果候选、证据定位、重复组和分类计数；发表总数须核对Raw。

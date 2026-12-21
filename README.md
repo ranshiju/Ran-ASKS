@@ -1,5 +1,5 @@
 # Ran-ASKS: Agent-Native Scientific Knowledge System
-> Current main version: v0.33.0
+> Current main version: v0.34.0
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
@@ -60,16 +60,35 @@ its source-available engineering implementation.
 
 **Interpret knowledge. Organize for use. Reason to solve.** Sources remain
 preserved, while readable knowledge and navigation are compiled for actual uses.
-Researchers and agents can inspect, revise and inherit this work. Navigation may
-be approximate; factual answers return to version-bound source evidence.
+Researchers and agents can inspect, revise and inherit this work. Academic answers identify
+the work, the material used and any original passages checked.
 
 ![Scientific knowledge compilation in ASKS](docs/assets/scientific-knowledge-compilation.png)
 
 *A preserved source is compiled into complementary Wiki and graph surfaces.
-These surfaces guide later work while factual use returns to source-addressed
-evidence.*
+Follow the links to read an explanation and, when permitted, check the
+corresponding source passage.*
 
-## What's new in v0.33.0
+## What's new in v0.34.0
+
+Ask “Under what conditions do these two methods work?” even if you have only
+one of the papers. In the [same academic query](operations/QUERY.md), ASKS can
+use a cited explanation for one method and check an authorized passage for
+the other. The answer identifies each paper and the version of the material
+read. A quotation or a detail missing from the explanation still needs the
+original passage.
+
+A [reviewed knowledge package](operations/PUBLIC_KNOWLEDGE.md) can travel
+without the source files. Verify it locally, configure access for each work
+and use the usual search and reading commands. Review the content and the
+right to distribute it before sharing. This repository ships the tools.
+Each publisher manages their own content and permissions.
+
+For a grant application, use [project preparation](operations/PROJECT_PREP.md)
+to review materials and refine the title and core scientific questions.
+Return to the same application folder to continue.
+
+### Mixed inboxes and slide review
 
 A single inbox can hold course materials, meeting minutes and papers. Review
 the scan plan and use `--subproject-for inbox/course/notes.md teaching` to
@@ -157,7 +176,8 @@ Source outlines can explicitly offer complete Markdown sections within the
 existing reading budget (`--include-sections`). Empty outlines suggest same-source
 body search; empty body searches report their limits without inventing a reading
 target. API queries can opt into `run-api --citation-format refs`: the program
-expands identifiers only for retained, successfully read Raw evidence. Neither a
+expands identifiers for retained readings, including cited knowledge entries
+and authorized source passages. Neither a
 valid reference nor a complete section proves that an answer preserves every condition.
 
 Meeting intake now aligns domain templates and recovery, preserves explicit
@@ -244,9 +264,9 @@ revisions retain history, while questions reuse the existing Frontier records.
 No model training or fixed semantic-review model is required. These are draft
 knowledge objects, not certified scientific conclusions.
 
-Artifact requirements follow their use: navigation should help find material;
-knowledge should preserve meaning and essential conditions; factual answers must
-return to Raw. Unified discovery combines Source, KU/Question and Wiki/Graph
+Navigation helps locate material. Reusable knowledge preserves meaning and
+essential conditions. Cite the work and the version you read. Check the
+original for quotations, disputed claims and missing details. Unified discovery combines Source, KU/Question and Wiki/Graph
 candidates and supplies the next reading action. Source/KU search defaults to
 lexical retrieval; explicit hybrid search can use valid, prebuilt vectors.
 Use-triggered maintenance can
@@ -285,15 +305,15 @@ existing check/apply path. For API execution, explicitly select `--knowledge api
 under the configured API backend. Candidate discovery also uses the task wording
 as a bounded lexical query; it supplies navigation, not evidence or a semantic
 identity decision. A source outline locates headings and captions, not necessarily
-the complete table body. Read the necessary Raw context before using facts.
+the complete table body. Read the relevant authorized passage before quoting a table.
 
 ### Use vectors where they help discovery
 
 | Surface | Role | What to read next |
 | --- | --- | --- |
 | Source passage vectors | Find relevant wording, including possible cross-language matches, within one chosen source or the indexed collection | The returned Raw locator and necessary surrounding context |
-| Statement KU vectors | Find an existing, revisable interpretation for the current purpose | The full KU and its version-bound source evidence |
-| Wiki and Graph | Explain topics and navigate useful relationships | Relevant knowledge and Raw sources |
+| Statement KU vectors | Find an existing, revisable interpretation for the current purpose | The full KU, its references and any permitted passages needed for verification |
+| Wiki and Graph | Explain topics and navigate useful relationships | Relevant entries and their cited works |
 
 After configuring an embedding service, explicitly build selected projections:
 
@@ -869,7 +889,7 @@ department and responsibility claims require explicit source wording.
   semantic-slot extraction, with one bounded directed revision when required.
 - Per-source descriptions and provenance that improve identity matching,
   navigation, cleanup, and Hub maintenance.
-- Graph-first navigation that returns to Raw evidence for factual answers.
+- Graph navigation to cited explanations and permitted original passages.
 - Persistent Hubs for research structure, lineage, and cross-source navigation.
 - Child-Hub routing that requires child-specific evidence beyond the parent Scope,
   with Agent-confirmed overrides recorded as durable, transaction-linked origins.

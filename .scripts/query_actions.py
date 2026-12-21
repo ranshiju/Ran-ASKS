@@ -22,6 +22,7 @@ _REPO = Path(__file__).resolve().parent.parent
 _SCRIPTS = _REPO / ".scripts"
 sys.path.insert(0, str(_SCRIPTS))
 import source_locator as sl
+import query_evidence as evidence
 import wiki_locator as wl
 import graph_lib as gl
 import node_semantics as ns
@@ -60,6 +61,13 @@ def check_path_scope(value: str | Path) -> Path:
     target = path if path.is_absolute() else _REPO / path
     try:
         logical = target.relative_to(_REPO)
+    except ValueError:
+        raise ValueError("query path escapes repository") from None
+    if evidence.current().limited:
+        if "raw" in logical.parts or "sources" in logical.parts:
+            raise ValueError("restricted: use authorized raw reader")
+        evidence.no_links(_REPO, logical)
+    try:
         physical = target.resolve().relative_to(_REPO.resolve())
     except ValueError:
         raise ValueError("query path escapes repository") from None
@@ -86,8 +94,11 @@ def query_scope(scope: str):
     token = _QUERY_SCOPE.set(selected)
     try:
         from embed_helper import offline
-        with gl.graph_scope(query_db_path()), (offline() if selected == "private" else nullcontext()):
-            yield
+        with evidence.boundary() as access:
+            if access.limited and selected == "private":
+                raise ValueError("restricted: private scope unavailable")
+            with gl.graph_scope(query_db_path()), (offline() if selected == "private" or access.limited else nullcontext()):
+                yield
     finally:
         _QUERY_SCOPE.reset(token)
 
@@ -100,7 +111,15 @@ def scoped_query(fn):
         values = signature.bind(*args, **kwargs).arguments
         identifiers = [values.get(key, "") for key in ("page", "node", "hub", "locator", "name")]
         with query_scope(scope_for(values.get("domain", ""), *identifiers)):
+            access = evidence.current()
+            if not access.workspace and fn.__name__ not in {"hybrid_recall", "knowledge_read", "knowledge_search", "read_raw"}:
+                raise ValueError("restricted: workspace not authorized")
+            if access.limited and fn.__name__ in {"source_search", "source_outline"}:
+                raise ValueError("restricted: source index disabled")
             for key, value in ((key, values.get(key, "")) for key in ("page", "node", "hub", "locator", "name")):
+                if key == "locator" and value and access.limited:
+                    access.authorized(value)
+                    continue
                 managed = str(value).split("/", 1)[0] in PUBLIC_DOMAINS | {"private", "cross-domain"}
                 if value and (key in {"page", "locator"} or managed or Path(str(value)).is_absolute()):
                     check_path_scope(value)
@@ -112,32 +131,110 @@ def _connect():
     return gl.connect(query_db_path(), read_only=True)
 
 
+def _check_link(locator):
+    # References in a product confer no access. Check scope lexically before any IO.
+    if evidence.current().limited:
+        if not str(locator).startswith("academic/raw/") or ".." in Path(locator).parts:
+            raise ValueError("restricted: invalid academic source reference")
+    else:
+        check_path_scope(locator)
+
+
 def check_wiki_result(result: dict) -> dict:
     check_path_scope(result["page"])
     for citation in result.get("raw_citations", []):
-        check_path_scope(citation)
+        _check_link(citation)
     return result
 
 
+@scoped_query
 def read_wiki_data(page: str, section: str = "") -> dict:
+    access = evidence.current()
+    if access.limited:
+        if not page.startswith("academic/wiki/"):
+            raise ValueError("restricted: expected academic Wiki path")
+        for candidate in sl.candidate_paths(page.split("#")[0]):
+            check_path_scope(candidate)
     check_path_scope(page)
     target = wl.resolve_wiki_path(page)
     if target is not None:
         check_path_scope(target)
-    return check_wiki_result(wl.read_wiki_locator(page, section))
+    result, snapshot = wl.read_wiki_snapshot(page, section)
+    check_wiki_result(result)
+    if (not result["page"].startswith("academic/wiki/") or "/hubs/" in result["page"]
+            or result["section"] in {"navigation", "sources", "来源", "导航", "references", "参考文献"}
+            or not any(line.strip() and not line.startswith("#") for line in result["text"].splitlines()[1:])):
+        return result
+    meta = _wiki_metadata(snapshot)
+    citations = result["raw_citations"]
+    if citations:
+        attribution = "section_footnotes"
+    else:
+        # A legacy summary can identify its paper without identifying any original passage.
+        source = _summary_source(result, meta)
+        if not source:
+            return result
+        citations = [source]
+        attribution = "document_only"
+    bibliography = {k: meta[k] for k in ("title", "authors", "date", "venue", "doi", "arxiv_id", "arxiv", "status")
+                    if k in meta}
+    bibliography = json.loads(json.dumps(bibliography, default=str))
+    result["product_citation"] = evidence.receipt("wiki", result["page"] + "#" + result["section"],
+        evidence.digest([result, bibliography] if result["raw_citations"] else [result, bibliography, citations]),
+        bibliography=bibliography, attribution=attribution,
+        sources=access.references(_REPO, citations, document_only=attribution == "document_only"))
+    return result
 
-try:
-    import tiktoken
-    _ENC = tiktoken.get_encoding("o200k_base")
-except ImportError:
-    _ENC = None
+
+def _wiki_metadata(text):
+    front = re.match(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", text, re.S)
+    if front:
+        try:
+            metadata = yaml.load(front.group(1), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+            if isinstance(metadata, dict):
+                return metadata
+        except yaml.YAMLError:
+            pass
+    return {}
+
+
+def _summary_source(result, meta):
+    sources = meta.get("sources")
+    authors = meta.get("authors")
+    if (not result["page"].startswith("academic/wiki/papers/") or result["section"] != "content"
+            or meta.get("type") != "paper-summary" or meta.get("status") != "current"
+            or not isinstance(meta.get("title"), str) or not meta["title"].strip()
+            or not isinstance(authors, list) or not authors
+            or not all(isinstance(name, str) and name.strip() for name in authors)
+            or not re.fullmatch(r"(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-\d{2})?)?", str(meta.get("date")))
+            or not isinstance(sources, list) or len(sources) != 1 or not isinstance(sources[0], str)
+            or wl.FOOTNOTE_REF_RE.search(result["text"])):
+        return None
+    path = sources[0].partition("#")[0]
+    if (path.startswith("academic/raw/") and path.endswith((".md", ".pdf"))
+            and ".." not in Path(path).parts and Path(path).as_posix() == path and "\\" not in path):
+        return path
+    return None
+
+
+# get_encoding can download a vocabulary. Keep CLI import and isolated queries offline.
+_ENC = None
+
 
 def _tok(text: str) -> int:
+    global _ENC
     if not text:
         return 0
+    if _ENC is None and _QUERY_SCOPE.get() != "private" and not evidence.current().limited:
+        try:
+            import tiktoken
+            _ENC = tiktoken.get_encoding("o200k_base")
+        except (ImportError, OSError):
+            pass
     if _ENC is not None:
-        return len(_ENC.encode(text))
-    return len(text) // 2
+        return len(_ENC.encode_ordinary(text))
+    return max(1, len(text) // 2)
+
 
 @scoped_query
 def read_section(page: str, section: str = "") -> tuple[str, int]:
@@ -334,9 +431,21 @@ def _wiki_admitted(item: dict, include_deprecated: bool) -> bool:
     return include_deprecated or "deprecated" not in (item.get("status"), item.get("page_status"))
 
 
+def _reading_section(page, text, *terms):
+    section = wl.best_cited_section(page, *terms, text=text)
+    if (page.startswith("academic/wiki/papers/") and
+            (section is None or section.slug in {"navigation", "研究方向定位", "导航"})):
+        sections, _ = wl.parse_wiki_text(text)
+        content = next((s for s in sections if s.level == 2 and s.slug == "content"), None)
+        if content and (content.raw_citations or _summary_source(
+                {"page": page, "section": content.slug, "text": content.text}, _wiki_metadata(text))):
+            return content
+    return section
+
+
 def _wiki_read_entry(page: str, text: str, *terms: str) -> dict:
     """Select a real section from this scan, without publishing the scanned body."""
-    section = wl.best_cited_section(page, *terms, text=text)
+    section = _reading_section(page, text, *terms)
     if section is not None and section.level < 2:
         section = None
     if section is None:
@@ -447,22 +556,16 @@ def _wiki_recall_data(conn, query: str, domain: str, limit: int,
                 "status": "unknown", "aliases": [], "navigation": "", "profile": "",
             })
             item["_scan_text"] = text
-            frontmatter = re.match(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", text, re.S)
-            metadata = {}
-            if frontmatter:
-                try:
-                    loaded = yaml.load(frontmatter.group(1), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
-                    if isinstance(loaded, dict):
-                        metadata = loaded
-                except yaml.YAMLError:
-                    pass
+            metadata = _wiki_metadata(text)
+            if not graph_registered and isinstance(metadata.get("title"), str) and metadata["title"].strip():
+                item["title"] = metadata["title"].strip()
             item["page_status"] = metadata.get("status") if isinstance(metadata.get("status"), str) else "unknown"
             item["superseded_by"] = metadata.get("superseded_by") if isinstance(metadata.get("superseded_by"), str) else ""
             sources = metadata.get("sources", [])
             item["source_links"] = []
             for source in sources if isinstance(sources, list) else []:
                 if isinstance(source, str) and re.match(r"^(?:academic|admin|teaching|business|private)/raw/", source):
-                    check_path_scope(source)
+                    _check_link(source)
                     item["source_links"].append(source)
             if not graph_registered:
                 item["status"] = item["page_status"]
@@ -572,11 +675,11 @@ def _section_capsule(page: str, *terms: str) -> dict:
     target = check_path_scope(f"{page.removesuffix('.md')}.md")
     if not target.is_file():
         return {}
-    section = wl.best_cited_section(target, *terms)
+    section = _reading_section(page, target.read_text(encoding="utf-8", errors="replace"), *terms)
     if section is None:
         return {}
     for citation in section.raw_citations:
-        check_path_scope(citation)
+        _check_link(citation)
     body = re.sub(r"\s+", " ", section.text).strip()
     return {
         "semantic_address": f"{page.removesuffix('.md')}#{section.slug}",
@@ -757,9 +860,17 @@ def hybrid_recall(query: str = "", intent: str = "exploration", domain: str = ""
     limit = max(1, min(int(topk), 20))
     pool_limit = min(max(limit * 2, 8), 20)
     include_deprecated = _history_enabled(include_deprecated)
+    access = evidence.current()
+    if access.limited and domain not in {"", "academic"}:
+        raise ValueError("restricted: academic query only")
+    if access.limited:
+        domain = "academic"
     try:
-        navigation = _navigation_recall_data(query, intent, domain, pool_limit, include_deprecated,
-                                            **({"subjects": subjects} if subjects else {}))
+        if not access.workspace:
+            navigation = {"candidates": [], "issues": [], "fusion": "none", "weights": {}}
+        else:
+            navigation = _navigation_recall_data(query, intent, domain, pool_limit, include_deprecated,
+                                                 **({"subjects": subjects} if subjects else {}))
     except (OSError, sqlite3.Error) as exc:
         navigation = {"candidates": [], "issues": [{"channel": "navigation", "error": str(exc)}],
                       "fusion": "weighted_rrf", "weights": dict(zip(("wiki", "graph"), _INTENT_WEIGHTS[intent]))}
@@ -775,10 +886,14 @@ def hybrid_recall(query: str = "", intent: str = "exploration", domain: str = ""
         groups["navigation"].append(item)
 
     if domain in {"", "academic"}:
-        import knowledge_store as ks
         import source_ingest as si
         import lexical_relevance as lr
-        for name, search in (("knowledge", ks.search), ("source", si.search)):
+        if not access.workspace:
+            channels["navigation"]["status"] = "restricted"
+        for name, search in (("knowledge", access.search), ("source", si.search)):
+            if name == "source" and access.limited:
+                channels[name] = {"status": "restricted", "count": 0, "issues": ["source index disabled"]}
+                continue
             queries = list(dict.fromkeys([*subjects, query]))
             lanes, issues, last_found = [], [], {}
             succeeded = 0
@@ -859,7 +974,7 @@ def hybrid_recall(query: str = "", intent: str = "exploration", domain: str = ""
         "include_deprecated": include_deprecated, "count": min(limit, len(candidates)),
         "candidates": candidates[:limit], "truncated": len(candidates)>limit,
         "identity_claim": False, "fact_claim": False,
-        "next": "follow each candidate's read_action/read_input; Wiki source_links are document navigation, not section evidence; verify facts with read_raw"}
+        "next": "follow each candidate's read_action/read_input; Wiki source_links are document navigation, not section evidence; cite read products within scope and use read_raw for original verification"}
     if subjects:
         result.update(subjects=subjects, fusion="subject_then_local_coverage_then_rank",
                       ranking_text="title_and_at_most_700_chars_of_existing_candidate_preview")
@@ -913,10 +1028,26 @@ def wiki_context(page: str = "", section: str = "", profile: str = "explanation"
 RAW_PREVIEW_CHARS = 12000
 
 
+def check_original_path(target):
+    """A product cannot become an original by choosing the Raw action."""
+    check_path_scope(target)
+    rel = target.resolve().relative_to(_REPO.resolve())
+    if (len(rel.parts) >= 2 and rel.parts[0] in PUBLIC_DOMAINS | {"private"}
+            and rel.parts[1] in {"wiki", "knowledge", "frontier", "sources", "editions"}):
+        raise ValueError("product or index cannot be used as original evidence")
+    if rel.name == "library.json":
+        raise ValueError("a distributed product cannot be used as original evidence")
+
+
 @scoped_query
 def read_raw(locator: str = "") -> tuple[str, int]:
     """按精确 locator 读 raw 片段；拒绝裸路径和 #全篇。
     复用 source_locator 解析路径+定位器；companion 可承载读取，引用保留原件。"""
+    access = evidence.current()
+    if access.limited:
+        excerpt = access.read(_REPO, locator, RAW_PREVIEW_CHARS)
+        text = f"[raw source={excerpt['source_path']}; evidence={locator}; sha256={excerpt['sha256']}]\n" + excerpt["text"]
+        return text, _tok(text)
     if not locator.strip():
         return "[ERROR 缺 locator]", 0
     path_part, loc = sl.split_locator(locator)
@@ -925,15 +1056,15 @@ def read_raw(locator: str = "") -> tuple[str, int]:
     target = sl.resolve_path(path_part)
     if target is None:
         return f"[ERROR raw 路径未解析: {path_part}]", 0
-    check_path_scope(target)
+    check_original_path(target)
     if not loc or loc == "全篇":
         return "[ERROR read_raw 需要精确 locator（标题、Lx-Ly 或 page-x-y）；不向 LLM 返回全文]", 0
     companion_binding = sl.companion_binding_for_target(target)
     if companion_binding and companion_binding["status"] == "invalid":
         return "[ERROR companion 与原件绑定失效，须重新生成后再查询]", 0
     source_target, read_target = sl.evidence_targets(target, loc)
-    check_path_scope(source_target)
-    check_path_scope(read_target)
+    check_original_path(source_target)
+    check_original_path(read_target)
     source_rel = str(source_target.resolve().relative_to(_REPO))
     read_rel = str(read_target.resolve().relative_to(_REPO))
     status = sl.locator_status(loc, read_target)
@@ -954,6 +1085,10 @@ def read_raw(locator: str = "") -> tuple[str, int]:
 
 def raw_citation_sources(locator: str) -> list[str]:
     """Return verified citation aliases after a successful ``read_raw`` call."""
+    access = evidence.current()
+    if access.limited:
+        access.authorized(locator)
+        return [locator]
     path_part, loc = sl.split_locator(locator)
     target = sl.resolve_path(path_part or locator)
     if target is None or not loc:
@@ -991,8 +1126,7 @@ def source_outline(source_id: str, query: str = "", start_line: str = "1", limit
 def knowledge_search(query: str, domain: str = "", topk: str = "5", retrieval: str = "lexical") -> tuple[str, int]:
     if scope_for() == "private" or domain not in {"", "academic", "public"}:
         raise ValueError("KU search currently supports academic public sources only")
-    import knowledge_store as ks
-    text = json.dumps(ks.search(query, repo=_REPO, topk=int(topk), retrieval=retrieval), ensure_ascii=False)
+    text = json.dumps(evidence.current().search(query, repo=_REPO, topk=int(topk), retrieval=retrieval), ensure_ascii=False)
     return text, _tok(text)
 
 
@@ -1000,12 +1134,26 @@ def knowledge_search(query: str, domain: str = "", topk: str = "5", retrieval: s
 def knowledge_read(unit_id: str) -> tuple[str, int]:
     if scope_for() == "private":
         raise ValueError("KU read currently supports academic public sources only")
+    access = evidence.current()
+    if unit_id.startswith("edition:"):
+        text = json.dumps(access.entry(_REPO, unit_id), ensure_ascii=False)
+        return text, _tok(text)
+    if not access.workspace:
+        raise ValueError("restricted: workspace not authorized")
     import knowledge_store as ks
     record = ks.read(unit_id, repo=_REPO)
     result = {k:record.get(k) for k in ("id", "kind", "title", "statement", "revision", "status", "origin_kind",
               "claim_mode", "content_role", "source_question_status", "evidence", "unresolved", "kb_state", "scientific_state", "answer_status", "current_answer", "anchors", "source_locator")}
-    result["evidence_issues"] = ks.evidence_status(record, repo=_REPO)
-    result["next"] = "read_raw on relevant evidence locator; KU is a revisable interpretation, not a fact source"
+    refs = [r["locator"] for r in record.get("evidence", []) if r.get("locator")]
+    if record.get("source_locator") and isinstance(record["source_locator"], str):
+        refs.append(record["source_locator"])
+    result["evidence_issues"] = [] if access.limited else ks.evidence_status(record, repo=_REPO)
+    if result["statement"] and refs and record.get("status") != "rejected":
+        result["product_citation"] = evidence.receipt("knowledge", unit_id,
+            record.get("snapshot_sha256") or evidence.digest(record), title=record.get("title"),
+            revision=record.get("revision"), status=record.get("status"), role=record.get("content_role"),
+            sources=access.references(_REPO, refs, result["evidence_issues"]))
+    result["next"] = "Cite the read interpretation within scope. Use read_raw for original verification when permitted."
     text = json.dumps(result, ensure_ascii=False)
     return text, _tok(text)
 
@@ -1064,7 +1212,7 @@ def execute(action: str, input_: dict, *, subproject: str = "") -> dict:
         ok = not text.startswith("[ERROR")
         import artifact_usage
         result = {"ok": ok, "text": text, "tokens": tokens, "error": "" if ok else text[:300]}
-        usage = artifact_usage.for_action(action, ok=ok)
+        usage = artifact_usage.for_action(action, ok=ok, content=text)
         if usage:
             result["usage"] = usage
         return result

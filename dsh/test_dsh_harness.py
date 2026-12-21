@@ -333,6 +333,7 @@ def test_citation_ignores_failed_read_raw():
     guard = CitationGuard()
     ctx = ToolExecution(name="read_raw", arguments={"locator": "raw/missing.md"}, agent_id="a1")
     guard.on_post_execute(ctx, ToolExecutionResult(content="error", is_error=True))
+    guard.on_post_execute(ctx, ToolExecutionResult(content="[ERROR invalid locator]"))
     assert "raw/missing.md" not in guard.read_sources
 
 
@@ -352,7 +353,7 @@ def test_api_mode_full_cycle_verified():
     tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False, dir=str(REPO / "temp"))
     tmp.write("# Title\n\ntest content for dsh")
     tmp.close()
-    rel = os.path.relpath(tmp.name, str(REPO))
+    rel = os.path.relpath(tmp.name, str(REPO)) + "#L3"
     try:
         calls = [
             {"status": "ok", "parsed": {"decision": "discover",

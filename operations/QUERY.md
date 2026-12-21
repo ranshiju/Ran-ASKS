@@ -1,6 +1,16 @@
-> **使用约束**:同一 action key 不得重复执行;连续两轮未产生新证据时停止或换路径;答案必下钻 raw(图边是定位器非答案)。
+> **使用约束**:同一 action key 不得重复执行;连续两轮未产生新证据时停止或换路径;依据已读材料按主张作答，图边只定位。
 
 # Query（查询）操作规范
+
+## 逐来源使用原文
+
+学术查询沿用同一入口。用 `hybrid-recall` 或 `ku-search` 定位，再按返回的动作读取条目、KU 或 Wiki 正文。发现、导航、目录和图只定位。正文有 `product_citation` 时，按它实际支持的范围解释、比较、综合或写作，逐项注明文献、位置和所读产物版本。保留草稿、假说和限制。原话、精确复核、争议裁决和缺失细节须有相应原文。个人事实和其他专门核验要求不变。
+
+Wiki 回执中 `attribution=document_only` 表示只读到有书目归属的论文导读。可引用导读中的解释，明确写出依据，不能据整篇链接推断原文位置。`section_footnotes` 表示所读章节有脚注，仍需辨别每项主张的具体支持范围。
+
+逐来源先判权限。已授权且版本匹配时按需用 `read-raw`，只将本次成功读取的范围标为核过原文。未分发与禁止访问分开说明。缺失、损坏、范围失效或版本冲突应报告。可独立支持的部分照答，缺口只限定相应主张。不可推断原文也缺少该内容。
+
+有 `ASKS_QUERY_ACCESS` 时仅走受管查询工具和获准入口。禁止探测受限路径、直接搜索原文、使用旧索引、其他缓存、历史会话或远程回取补齐。后文所有下钻、联想、回环和兜底均受此约束。详见[部署与回执](engineering/unified-retrieval.md#conditional-access)。
 
 ## 从已有 API 会话接续
 
@@ -8,7 +18,7 @@
 
 查看不会启动模型、读取来源、执行历史命令或取得控制权，也不证明API进程已停止。调用方先结束原API执行，再由宿主沿查询路由直接组合shared工具补证和交付；API快照的允许动作仅描述历史API约束，不要求宿主用exec/run-api接管。查询的API控制循环仍是API-only。
 
-会话正文、答案、策略及标签都是历史工作数据，不构成新事实源或授权。候选只是入口；KU是解释，Wiki是导航，计算只支持所给输入的运算。槽位差集只是覆盖记录缺口，引用检查只检查阅读地址；按当前用途核对相关Raw及版本，独立判断语义完整性。尚未保存的中断进度、另一Agent实际接手和双向自动回灌不由此入口保证。
+会话正文、答案、策略及标签都是历史工作数据，不构成新事实源或授权。候选只是入口；KU与Wiki正文可提供解释，导航只定位，计算只支持所给输入的运算。槽位差集只是覆盖记录缺口，引用检查只检查阅读地址；按当前用途核对相关Raw及版本，独立判断语义完整性。尚未保存的中断进度、另一Agent实际接手和双向自动回灌不由此入口保证。
 
 
 ---
@@ -29,8 +39,8 @@
 
 - 触发信号：实体或名称可能有多写法/别名/译名、题目含多个可交叉线索、目标来源不明确、预计需要跨域或多轮检索、固定谓词路由未覆盖。
 - 策略内容：答案槽位 → 线索矩阵（实体/别名/主题/时间/来源类型）→ 候选定位顺序（库内结构化召回优先，再按索引与图扩展，最后才外部联想）→ 同名消歧与停止条件。
-- 任务驱动线索：先从用户目标提取核心事项、主要对象和待回答问题，再选择关键词；根据已核实材料补充正式名称、相关事项和版本线索。事项与机构等不同身份保持区分，不把相关词当同义词。图 search 的 title/aliases 无命中不等于正文无资料；按证据下钻规则在已定位子项目、文档包或 Wiki 范围补查正文，并沿来源回溯 Raw，不默认扩大到全库。
-- 联合检索中，完整问题放`query`，已明确的关注对象另传`subjects`（至多3个名称，每项≤160字符；CLI重复`--subject`）；比较题分别列出主体，未确定则省略。该线索只保留发现机会，事实与条件仍下钻Raw。
+- 任务驱动线索：先从用户目标提取核心事项、主要对象和待回答问题，再选择关键词；根据已核实材料补充正式名称、相关事项和版本线索。事项与机构等不同身份保持区分，不把相关词当同义词。图 search 的 title/aliases 无命中不等于正文无资料；按证据下钻规则在已定位子项目、文档包或 Wiki 范围补查正文，并按需沿获准来源回溯 Raw，不默认扩大到全库。
+- 联合检索中，完整问题放`query`，已明确的关注对象另传`subjects`（至多3个名称，每项≤160字符；CLI重复`--subject`）；比较题分别列出主体，未确定则省略。该线索只保留发现机会，事实与条件按已读范围核对。
 - 执行约束：策略只约束检索范围和顺序，不预判证据充分性、不替代 `start → evidence → continue → answer`、Evidence Profile、槽位审计或 raw 回溯；发现新缺口时按具体缺口修正策略。
 - 建议、比较与“最优选择”题先拆出对象事实、判断方法、适用条件、候选方案依据；用这些槽位定位资料，不先选方案再搜索支持理由。已经定位的方法论或原始文献候选须按相关性取证，不能因个人档案强命中就提前停止。
 - API 首次定位前选择 `discover/read` 时必须返回 `strategy`；`status=drafted` 时 `slots/search_order/stop_conditions` 须为非空列表，说明性 `clues` 可省略或为空列表，给出时仍须为列表，不从其他字段补造；`status=skipped` 时须给出 `reason`。初始空会话被拒后，下次决策仍须提供有效策略并记录；有历史步骤的旧会话不追补策略。工具参数、权限与预算仍按原契约校验。
@@ -72,25 +82,25 @@ private 不使用这一 academic 索引。详见 [Source-first 契约](engineeri
 未决项和依据地址，并透传 content_role（研究问题/概念定义/方法模型/科学结论，旧 Statement 可为 unspecified）。
 Question 保留本库/科学状态及当前回答；source_question_status 仅描述捕获来源已处理/留下该问题，
 不等于本库有答案或科学界已解决/仍开放。KU 命中或读取不算 Raw 核验，
-事实答案仍须 `read_raw`。查询仅只读，不触发编译或后台维护。当前仅 academic/public 的
+直接核验原文须 `read_raw`。查询仅只读，不触发编译或后台维护。当前仅 academic/public 的
 词汇检索，已接入 `hybrid_recall` 的 academic/公共混合召回；private 明确拒绝直接使用这些 academic 动作。
 详见 [N2 契约](engineering/knowledge-units.md) 与 [N3 联合检索](engineering/unified-retrieval.md)。
 
 **语义执行主体**：Agent 后端由当前宿主 Agent 完成候选判断、证据综合与回答；API 后端由程序控制状态机并调用 API LLM，复杂步骤可在其 harness 内组织 worker 或 sub-agent。下文的“语义执行主体”均依当前后端取值，检索、预算、Evidence Profile 与停止门由两端共享的确定性内核提供。
 
-**结构优先（v9）**：先由 `.scripts/query_graph.py`、索引和 `query_orchestrate.py` 完成意图允许的候选定位、去重和预算控制，再由语义执行主体阅读最小候选上下文、做语义综合和证据充分性判断；事实答案仍须下钻 raw。ingest 的“先结构、后语义”是生成顺序，query 的对应形式是“先结构化检索、后语义阅读”。
+**结构优先（v9）**：先由 `.scripts/query_graph.py`、索引和 `query_orchestrate.py` 完成意图允许的候选定位、去重和预算控制，再由语义执行主体阅读最小候选上下文、做语义综合和证据充分性判断；逐项区分已读产物与原文核验。ingest 的“先结构、后语义”是生成顺序，query 的对应形式是“先结构化检索、后语义阅读”。
 
 **行政文档自动回退（v6）**：行政问题可先执行编排动作 `admin_recall(query, topk)`。程序先用标题、别名和页面 `Navigation` 做低成本直接召回；直接无候选时自动沿图中主题/事项/版本/人物/部门边扩展。该动作只返回候选页面的 `Navigation`，由语义执行主体筛选后再定向读取正文和 raw。直接召回不足时，语义执行主体继续用 `graph_search`/`graph_neighbors` 或 `admin_recall`，并在续检索中说明缺口与预期收益。当前页面规模下的 Navigation 扫描是轻量兜底；规模扩大后应将其改为持久化倒排索引，避免每次遍历页面。
 
 **跨域统一召回（v7）**：新动作 `wiki_recall(query, domain, topk)` 复用上述流程；`domain` 可为 `academic/admin/teaching/business`，为空表示跨域。`admin_recall` 保留为兼容入口。business 结果标记 `sensitive_review=true`，回答前必须按权限/敏感性复核，不能因召回命中直接扩散合同、财务或个人信息。
 
-**长问题的显式主体**：关注对象明确时，`hybrid_recall`的`query`保留完整问题，另传`subjects`名称数组，至多3项、每项1–160字符；CLI可重复`--subject`。例如比较TDVP与TEBD时分别传入两个名称，条件和关系仍放query。程序在有界窗口中保留主体检索分路，再按现有局部预览的问题覆盖排序；不确定主体则省略，不把泛词或猜测身份作为主体。名称匹配不认证身份，预览不保证条件完整，比较题缺一侧时定向补查。Source/KU每通道最多4次已有搜索，Wiki复用同一次扫描；仍按实际Raw读取作答。详见[N3契约](engineering/unified-retrieval.md)。
+**长问题的显式主体**：关注对象明确时，`hybrid_recall`的`query`保留完整问题，另传`subjects`名称数组，至多3项、每项1–160字符；CLI可重复`--subject`。例如比较TDVP与TEBD时分别传入两个名称，条件和关系仍放query。程序在有界窗口中保留主体检索分路，再按现有局部预览的问题覆盖排序；不确定主体则省略，不把泛词或猜测身份作为主体。名称匹配不认证身份，预览不保证条件完整，比较题缺一侧时定向补查。Source/KU每通道最多4次已有搜索，Wiki复用同一次扫描；按实际读到的正文作答。详见[N3契约](engineering/unified-retrieval.md)。
 
 **按用途联合召回（N3）**：关系、解释、探索和研究脉络问题优先调用 `hybrid_recall(query,intent,domain,topk)`。
 共享入口复用 Wiki/Graph 导航排名，并纳入 academic 来源、Statement 和 Question，按各路名次融合；
 不混加 embedding、词频和图原始分数，不把多路命中当作证据增强。简单事实已有唯一强命中时仍可直达。
-按返回的 `kind` 与 `read_action/read_input` 下钻：Source 直接 Raw，KU/Question 读取当前对象再回 Raw，
-Wiki 读取章节再回 Raw。Wiki 无章节脚注时 `source_links` 仅表示文档来源，不能当作章节证据。
+按返回的 `kind` 与 `read_action/read_input` 下钻：Source 直接 Raw，KU/Question 读取当前对象并按需回 Raw，
+Wiki 读取章节并按需回 Raw。Wiki 无章节脚注时 `source_links` 仅表示文档来源，不能当作章节证据。
 `channels` 披露缺失索引和其他路的问题；某一路不可用不等于本库没有材料。查询只读，具体维护经现有受管入口。
 private 及其他指定域保持原 Wiki/Graph 范围，不读取 academic Source/KU。预算与状态见 [N3 契约](engineering/unified-retrieval.md)。
 
@@ -110,7 +120,7 @@ private 及其他指定域保持原 Wiki/Graph 范围，不读取 academic Sourc
 >
 > **private 物理隔离（v1，2026-08-04）**：私人知识库（健康/玄学）用独立 `private/graph.db`，不在主库聚合清单。查私人数据须显式指定：`query_graph.py search <term> --db private/graph.db`；主库查询（默认 `cross-domain/graph.db`）不覆盖 private，反之亦然。resolve/neighbors 均在各自库内，不跨库。
 >
-> **硬约束(图只导航，Wiki 桥接 Raw)**:Graph 先定位相关 Wiki page；语义执行主体读取相关 Wiki section，再沿该节 `raw_citations`/脚注精确读取 Raw。若边填写了 locator，可直接用它缩短路径；边没有 locator 是合法状态，不触发错误或警告。`来源` 边用于取得对应 Raw 文档包。图只回答“有关联什么”，事实答案仍须回溯 Raw。
+> **硬约束(图只导航，Wiki 桥接 Raw)**:Graph 先定位相关 Wiki page；语义执行主体读取相关 Wiki section，需复核时沿该节 `raw_citations`/脚注精确读取获准的 Raw。若边填写了 locator，可直接用它缩短路径；边没有 locator 是合法状态，不触发错误或警告。`来源` 边用于取得对应 Raw 文档包。图只回答“有关联什么”，事实归属须有已读依据。
 >
 > **第四层联想触发条件改"图查询无命中"**(图盲区突破层),边界不变(只定位不回答,网络≠raw)。
 >
@@ -186,7 +196,7 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 
 **Wiki Locator（2026-08-25）**：Wiki 是可重建的阅读导航层，使用稳定 heading slug，不使用 Wiki 行号。调用 `python3 .scripts/wg.py read-section '<wiki-page>.md#<heading-slug>'` 时，程序只返回目标 heading 到下一个同级/更高标题之间的正文，并解析该节实际使用的 `[^rN]` 脚注，返回 `raw_citations`。回答事实时再把这些 Raw locators 交给 `read-raw`；不得因读取 Wiki section 而自动读取整页或整份 Raw。
 
-**可执行章节入口**：`wiki_recall/admin_recall/hybrid_recall`候选中的`read_action/read_input`指向当前页面实际存在的章节；优先使用返回入口，API可通过对应`read_ref`执行。候选和入口仍是导航，事实答案继续下钻Raw。裸Wiki地址的错误会列出可用章节；修正section或使用page#section后再读。API记录失败尝试用于去重，但失败不进入已读页面，也不登记Raw证据；不重复提交同一缺参数请求。
+**可执行章节入口**：`wiki_recall/admin_recall/hybrid_recall`候选中的`read_action/read_input`指向当前页面实际存在的章节；优先使用返回入口，API可通过对应`read_ref`执行。候选和入口仍是导航，按需下钻获准的Raw。裸Wiki地址的错误会列出可用章节；修正section或使用page#section后再读。API记录失败尝试用于去重，但失败不进入已读页面，也不登记Raw证据；不重复提交同一缺参数请求。
 
 **Semantic Address 与 Context Envelope（v10）**：`<wiki-page>#<heading-slug>` 是跨 Wiki/Graph 的正式语义地址。边填写该地址时必须可解析到真实 section；新摄入 section 必须带精确 Raw 脚注，历史缺失由 validator 聚合为迁移 WARN。`wg.py read-section ... --with-context --profile <intent>` 可动态附加受限 Graph neighbors、Hub 和来源局部 gloss；overlay 不回写 Wiki，也不是事实证据。
 
@@ -197,11 +207,11 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 
 **token 账**(体量大时):候选 50 页 × 正文 3k = 150k;先读导航 50×0.1k=5k + 命中 5 页×3k=15k = 20k,省 ~85%。体量小+候选明确时收益小,可整文件读。
 
-**图数据与检索分工**(v5,2026-08-25):`graph.db` 是节点与关系边的主数据源。`search` 只负责图搜索入口，`neighbors/relations/hub_of` 负责关系导航；关键词是召回信号，不等于图的全部内容。最终事实从相关 Wiki section 的 Raw 脚注回溯；边 locator 若存在可作为捷径，但不要求存在。
+**图数据与检索分工**(v5,2026-08-25):`graph.db` 是节点与关系边的主数据源。`search` 只负责图搜索入口，`neighbors/relations/hub_of` 负责关系导航；关键词是召回信号，不等于图的全部内容。原文复核从相关 Wiki section 的 Raw 脚注回溯；边 locator 若存在可作为捷径，但不要求存在。
 
-摄入报告里的 `graph_delta.query_probes` 只验证新文档 overlay 是否容易被 query 使用，不是事实证据，也不应在回答时引用。回答仍须沿 Wiki section 的 Raw locator 下钻到 Raw 片段。
+摄入报告里的 `graph_delta.query_probes` 只验证新文档 overlay 是否容易被 query 使用，不是事实证据，也不应在回答时引用。需核实原文时沿 Wiki section 的 Raw locator 下钻到获准片段。
 
-**节点语义工具。** 明确名称、缩写或别名先调用 `node_resolve(name,context)`，其内部按 path/alias→label embedding→semantic identity gate 返回 `resolved/ambiguous/unmatched`，不会写图。用户描述概念但不知道名称时调用 `semantic_search(query,scope)`；其结果只能作为相关候选，不能据此认定节点相同。定位 canonical node ID 后再走 `neighbors/relations/hub_of`，最终事实仍下钻 Raw。Agent 不调用裸 embedding 或自行解释阈值；embedding 不可用时工具降级到确定性名称和 lexical search。
+**节点语义工具。** 明确名称、缩写或别名先调用 `node_resolve(name,context)`，其内部按 path/alias→label embedding→semantic identity gate 返回 `resolved/ambiguous/unmatched`，不会写图。用户描述概念但不知道名称时调用 `semantic_search(query,scope)`；其结果只能作为相关候选，不能据此认定节点相同。定位 canonical node ID 后再走 `neighbors/relations/hub_of`，按需下钻获准的 Raw。Agent 不调用裸 embedding 或自行解释阈值；embedding 不可用时工具降级到确定性名称和 lexical search。
 
 ## 第零层：高频场景前置路由
 
@@ -268,7 +278,7 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 问题类型路由：论文方法对比 → `relations --predicate 提出方法/对比方法`；师生关系 → `relations --predicate 指导` 或关系族遍历；合作关系 → `人 → 作者 → 论文/专利 ← 作者 ← 人` 的 junction 路径；agent 记忆/五策略相关 → search 定位实体后 neighbors；RAG/检索/自适应探索相关 → 同上。
 
 - 图返回的边可能带 `source`/`locator`，也可能为空；locator 是可选的局部读取捷径。
-- **硬约束**：图边是导航关系而非事实答案。优先读取相邻 Wiki 的目标 section，再沿该节 Raw 脚注下钻；边 locator 存在时可直接精确读取。
+- **硬约束**：图边是导航关系而非事实答案。优先读取相邻 Wiki 的目标 section，按需沿该节 Raw 脚注下钻；边 locator 存在时可直接精确读取。
 - **Raw 下钻**：论文只读 MinerU `paper.md`；通用文档优先读可原生 locate 的来源，否则读同 stem Markdown companion；非论文且有文本层 PDF 可读取页码 locator。
 - 如果命中 → 按 Wiki section → Raw locator 路径核验并综合回答
 - 如果未命中 → 进入第三层
@@ -288,13 +298,13 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 2. **再图 neighbors/relations 发现关系**（合作查共享产物的双侧 `作者` 边；师生查 `指导`；方法关系查 `提出方法`）
 3. 综合两层结果读取目标页面 + 锚点
 
-并行的是两种表示的候选召回，不是 Graph 内部的依赖步骤。融合后先读 semantic address，再沿该节脚注核验 Raw。
+并行的是两种表示的候选召回，不是 Graph 内部的依赖步骤。融合后先读 semantic address，按需沿该节脚注核验 Raw。
 
 ## 第四层：联想层（LLM 参数化知识 + 网络，2026-07-25 v3 合并）
 
 > **触发条件**：图搜索入口与关系导航均无可行动命中，且子项目页面目录也无法提供候选。典型场景：用户问的细节术语未进入图的定位字段或关系网络，如"AKLT 态与 FCS 的关系"这类细节词。
 > **定位**：当前规模（≤500 页）的轻量语义层，用 LLM 参数化知识替代 embedding 做语义匹配。与「embedding 语义检索」(远期第五层) 的关系：联想层是当前可用的可解释语义层，embedding 是规模化后的黑盒兜底。
-> **最高硬规则**：联想只负责"去哪找"(定位 raw)，不负责"是什么"(事实)。事实依据始终是 raw 回溯，联想完全不影响此原则——raw 没有的，诚实说找不到，不用联想/网络结果编答案。
+> **最高硬规则**：联想只负责"去哪找"(定位 raw)，不负责"是什么"(事实)。答案引用已读产物或获准原文，缺口如实标明，不用联想或网络结果编答案。
 
 ### 执行流程
 
@@ -307,7 +317,7 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 
 ### 边界与约束
 
-- **联想只定位不回答**：联想词仅用于 grep raw 定位，答案必须有 raw 行号出处
+- **联想只定位不回答**：联想词仅用于获准范围内的定位，答案须有已读出处
 - **联想依赖参数化知识，有盲区**：LLM 未学过的术语（如 2026 年新概念）联想不出，网络检索不可用时直接诚实说找不到；非结构化保证
 - **联想词限量**：3-5 个最相关，过度联想增 grep 噪声
 - **可审计**：联想词及理由记入 query-log 的 association 字段，供 LINT 审计联想→命中路径是否合理
@@ -545,8 +555,8 @@ LLM 据此判:来源是否足够、权威是否适合、时间是否匹配、标
     - **3b 下钻执行**(据 3a 路径分支):
       - **小集合路径(候选 ≤ cutoff)**:程序机械读——按候选节点下钻,读 wiki 页 `Navigation` 判相关,相关读 `Content`,raw 源 grep 定位行号截取(禁头部切片);实际证据文本可来自原件的精确 locator 或同源 Markdown companion，引用仍可指向程序确认的原始 Raw 文件；**论文只读 MinerU md，不把 PDF 正文送入模型**
      - **大集合路径(候选 > cutoff)**:程序按 LLM 在层3 给的下钻指令(`[{node, read_raw, focus}]`)执行读 raw——LLM 已确认相关并指定读哪段,程序直接读指定 raw 的指定段
-     - **降级 Raw 分级 grep**(Wiki 摘要不充分 / 无 Wiki 页时,事实必 Raw 回溯):优先从 Wiki `sources`/`raw_citations` 或 `来源` 边取得 Raw 文档包；可选边 locator 存在时直接使用。来源不足时才分级 grep 逐级扩大，禁默认全库（先已知子集 → 联想限定子集：子项目 raw 目录 / 时间范围 → 逐级扩大，每级命中即停）
-   - **3c 联想层**(步骤 2 全 miss 时升级,capability experience + LLM + 网络合一):先运行 `experience_recall.py recall --capability query --event deadend` 获取最多 2-3 条泛化 pattern→参数化联想 3-5 词(+理由);参数化盲区且网络可用时,网络检索补强联想词→grep raw 定位→定向截取。**联想只定位不回答,事实必 raw 回溯**。**硬约束**:网络只帮想联想词,离事实隔两层,绝不可作事实来源。详见「第四层:联想层」
+     - **降级 Raw 分级 grep**(产物不充分且原文允许检索时):优先从 Wiki `sources`/`raw_citations` 或 `来源` 边取得 Raw 文档包；可选边 locator 存在时直接使用。来源不足时才分级 grep 逐级扩大，禁默认全库（先已知子集 → 联想限定子集：子项目 raw 目录 / 时间范围 → 逐级扩大，每级命中即停）
+   - **3c 联想层**(步骤 2 全 miss 时升级,capability experience + LLM + 网络合一):先运行 `experience_recall.py recall --capability query --event deadend` 获取最多 2-3 条泛化 pattern→参数化联想 3-5 词(+理由);参数化盲区且网络可用时,网络检索补强联想词→grep raw 定位→定向截取。**联想只定位不回答,必须有已读依据**。**硬约束**:网络只帮想联想词,离事实隔两层,绝不可作事实来源。详见「第四层:联想层」
 
 ## 续查与停止步骤
 
@@ -558,7 +568,7 @@ LLM 据此判:来源是否足够、权威是否适合、时间是否匹配、标
    |---|---|---|---|
    | 向上停 ① | 证据充分性(槽位满) | 机械 | 槽位填满→可停升级 |
    | 向上停 ② | 回答完全性(答全) | 语义 | 答案覆盖问题全 scope→可停;①过②不过→重读补综合/重写 |
-   | 向下地板 | grep/raw 兜底穷尽 | 机械 | 未穷尽不得判证据不足→强制升级 |
+   | 向下地板 | 可执行且获准的兜底穷尽 | 机械 | 未穷尽不得判证据不足→强制升级 |
 
    ①② 都过→`FINAL_ANSWER` 进步骤 5;①过②不过→`CONTINUE` 重读/重写;地板到+仍不足→`BOUNDED_ANSWER` 限定性回答。程序只做机械检查(重复/预算/回环上限/槽位缺口回检/元数据硬约束);回答完全性(②)归 LLM。缺口无常规候选时读 `operations/RECOVERY.md` 找替代路径;仍无则直接限定性回答
 
@@ -577,7 +587,7 @@ LLM 据此判:来源是否足够、权威是否适合、时间是否匹配、标
 
 5. **综合回答**,使用 `[[wikilinks]]` 引用来源；证据文本来自受管 Markdown companion 时，可引用 `read-raw` 返回的 `source_path` 原件，不必把 companion 冒充独立原始来源
    - **阶段性边界**：综合性、前沿性回答简要说明本次核验的文献范围、回答时间和主要未覆盖部分；单一事实题用具体来源与适用条件表达即可。用户选择摄入的范围、本次检索覆盖与学科知识状态分别说明；本库无命中不能推出科学界无答案，新文献到达也不必然推翻旧结论。
-   - **重问与变化**：若任务要求比较旧回答，重新核验相关 Raw，说明哪些判断保持、补充、加强、限定、反驳或暂不能判；旧答案只作比较对象，不作事实源。已登记 Frontier Question 的版本与刷新沿现有入口处理；普通 query 不自动建立长期追踪或重算所有历史答案。最终表述由语义执行主体遵守本规范，程序不硬判语义覆盖完整。
+   - **重问与变化**：若任务要求比较旧回答，重新核验相应产物及获准的相关 Raw，说明哪些判断保持、补充、加强、限定、反驳或暂不能判；旧答案只作比较对象，不作事实源。已登记 Frontier Question 的版本与刷新沿现有入口处理；普通 query 不自动建立长期追踪或重算所有历史答案。最终表述由语义执行主体遵守本规范，程序不硬判语义覆盖完整。
    - 建议与比较须区分已核验事实、来源观点、适用前提和本次推断；说明来源支持到哪一步，不将材料/颜色/名称的类比直接升级为个体效果或最优排名。
    - 对关键声明,用锚点链接精确定位:`[[papers/论文X#mpe-definition]]`
    - **诚实标注未确认部分**:若证据状态不完整,回答须区分已确认结论与未确认部分,明确缺失的是信息/证据/权威来源/有效版本/冲突解释中的哪类,禁止将尚未验证内容表述为事实

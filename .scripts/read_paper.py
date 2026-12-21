@@ -62,9 +62,105 @@ def normalize_heading_for_match(title):
     return text
 
 
-def parse_sections(paper_path):
+def _native_paragraph(plain, native):
+    """Accept a unique, near-identical PDF span with both ends anchored."""
+    from difflib import SequenceMatcher
+
+    if not 90 <= len(plain) <= 4000 or re.search(r"[$\\<>|{}#]", plain):
+        return None
+    # Dropped letters can break words. Match the first and last surviving
+    # letter sequences; punctuation and numbers must still agree.
+    key = re.sub(r"\s", "", plain)
+    text, compact, offsets = native
+    if len(key) < 64:
+        return None
+    left = compact.find(key[:16])
+    if left < 0 or compact.find(key[:16], left + 1) != -1:
+        return None
+    right = compact.find(key[-14:], left + int(.85 * len(key)) - 14, left + int(1.16 * len(key)))
+    if right < 0:
+        return None
+    end = right + 14
+    if compact.find(key[-14:], right + 1, left + int(1.16 * len(key))) != -1:
+        return None
+    candidate = text[offsets[left]:offsets[end-1] + 1]
+    if (not key.strip() or (left and compact[left-1].isalnum() and text[offsets[left]-1] != " ")
+            or re.findall(r"\d+", candidate) != re.findall(r"\d+", plain)
+            or re.search(r"[<>\\$\ufffd]", candidate)
+            or SequenceMatcher(None, key, compact[left:end], autojunk=False).ratio() < .95):
+        return None
+    return candidate
+
+
+def prose_indices(lines, start=0, stop=None):
+    """Exclude block maths, fenced code and tables from prose heuristics."""
+    closing = None
+    for i in range(start, len(lines) if stop is None else stop):
+        line = lines[i].strip()
+        if closing:
+            if closing in line:
+                closing = None
+            continue
+        if line.startswith(("```", "~~~")):
+            closing = line[:3]
+        elif "<table" in line:
+            closing = None if "</table>" in line else "</table>"
+        elif r"\[" in line:
+            closing = None if r"\]" in line else r"\]"
+        elif "$$" in line:
+            closing = "$$" if line.count("$$") % 2 else None
+        elif line and not line.startswith(("#", "|", "![")):
+            yield i
+
+
+def evidence_view(text, paper_path=None, diagnostics=None):
+    """Line-preserving reading copy. Never rewrite the archived extraction."""
+    if text.count("<sub>") < 8:
+        return text
+    lines = text.split("\n")
+    noisy = []
+    for i in prose_indices(lines):
+        line = lines[i]
+        if line.count("<sub>") >= 8 and len(re.findall(r"[a-z]<sub>[a-z]", line)) >= 4:
+            noisy.append(i)
+    if not noisy:
+        return text
+    pdf = Path(paper_path).with_name("paper.pdf") if paper_path else None
+    native = None
+    if pdf and pdf.is_file() and not pdf.is_symlink():
+        try:
+            import fitz
+            with fitz.open(pdf) as doc:
+                content = " ".join(" ".join(page.get_text().split()) for page in doc)
+            from array import array
+            native = (content, content.replace(" ", ""), array("I", (i for i,c in enumerate(content) if c != " ")))
+        except (ImportError, OSError, RuntimeError, ValueError):
+            native = None
+    verified = []
+    cleaned = []
+    for i in noisy:
+        # Preserve inline maths, chemical indices, numeric tags and markup.
+        pieces = re.split(r"(\$[^$]*\$|\x60[^\x60]*\x60|\\\(.*?\\\))", lines[i])
+        for j in range(0, len(pieces), 2):
+            pieces[j] = re.sub(r"<sub>([A-Za-z ,.\-]+)</sub>", r"\1", pieces[j])
+        plain = "".join(pieces)
+        if plain == lines[i]:
+            continue
+        cleaned.append(i + 1)
+        match = _native_paragraph(plain, native) if native else None
+        if match:
+            verified.append(i + 1)
+        lines[i] = match or plain
+    if diagnostics is not None:
+        diagnostics["paper_view"] = dict(noisy_lines=len(noisy), cleaned_lines=len(cleaned),
+            pdf_matched_lines=verified, unresolved_lines=len(noisy)-len(verified))
+    return "\n".join(lines)
+
+
+def parse_sections(paper_path, *, text=None):
     """解析 paper.md 的二至六级 section，返回原始行号范围。"""
-    text = Path(paper_path).read_text(encoding="utf-8")
+    if text is None:
+        text = Path(paper_path).read_text(encoding="utf-8")
     lines = split_source_lines(text)
     sections = []
     current_title = None
@@ -281,9 +377,9 @@ def _extract_references_fallback(lines):
     return '\n'.join(lines[number] if lines[number].strip() else "" for number in indices) if indices else None
 
 
-def extract_sections(paper_path, requested_sections, *, source_lines=False, source_path=None):
+def extract_sections(paper_path, requested_sections, *, source_lines=False, source_path=None, text=None):
     """截取请求的 sections,返回 (hits, misses, total_chars)。"""
-    sections, lines = parse_sections(paper_path)
+    sections, lines = parse_sections(paper_path, text=text)
     source = str(source_path or paper_path) if source_lines else None
 
     hits = []   # [(requested, title, content)]
@@ -350,6 +446,7 @@ def main():
     parser.add_argument("sections", nargs="*", default=DEFAULT_SECTIONS)
     parser.add_argument("--source-lines", action="store_true")
     parser.add_argument("--source-path", help="Raw handle 基址；不改变实际读取路径")
+    parser.add_argument("--evidence-view", action="store_true", help="按原行号阅读降噪副本，原文请省略本参数")
     parser.add_argument("--full", action="store_true")
     parser.add_argument("--outline", action="store_true", help="有界目录JSON，仅导航，未读正文")
     parser.add_argument("--outline-offset", type=int, default=0)
@@ -374,8 +471,9 @@ def main():
             parser.error(str(error))
         print(json.dumps(result, ensure_ascii=False))
         return
+    view = evidence_view(Path(paper_path).read_text(encoding="utf-8"), paper_path) if args.evidence_view else None
     if args.full:
-        lines = split_source_lines(Path(paper_path).read_text(encoding="utf-8"))
+        lines = split_source_lines(view if view is not None else Path(paper_path).read_text(encoding="utf-8"))
         start = args.start_line if args.start_line is not None else 1
         end = args.end_line if args.end_line is not None else len(lines)
         if not 1 <= start <= end <= len(lines):
@@ -386,7 +484,7 @@ def main():
     requested = args.sections or DEFAULT_SECTIONS
 
     hits, misses, total_chars = extract_sections(
-        paper_path, requested, source_lines=args.source_lines, source_path=args.source_path,
+        paper_path, requested, source_lines=args.source_lines, source_path=args.source_path, text=view,
     )
     approx_tokens = total_chars // 3  # 中文+英文混合粗估
 
@@ -408,7 +506,7 @@ def main():
         # 无命中:尝试无标题论文的头部截取(PRL/Letter 流式,上限 ~3k tokens ≈ 9000 chars)
         has_headers = any(line.lstrip().startswith("## ") for line in Path(paper_path).read_text(encoding="utf-8").splitlines())
         if not has_headers:
-            full = Path(paper_path).read_text(encoding="utf-8")
+            full = view if view is not None else Path(paper_path).read_text(encoding="utf-8")
             cap = 9000
             output = full[:cap] if len(full) > cap else full
             tag = f"头部截取({cap}/{len(full)})" if len(full) > cap else f"全文({len(output)})"

@@ -91,6 +91,7 @@ class AgentLoop:
             f"查询: {query}",
             f"轮次: {round_num}/{self.max_rounds}",
             f"已读来源: {self.citation_guard.read_sources}",
+            f"已读产物编号: {list(self.citation_guard.products)}",
             "",
             "可用工具:",
         ]
@@ -110,9 +111,9 @@ class AgentLoop:
         parts.append('  {"decision": "discover|read|answer",')
         parts.append('   "plan": [{"action": "工具名", "input": {...}, "reason": "..."}],')
         parts.append('   "answer": "回答文本",')
-        parts.append('   "citations": ["raw路径或locator"]}')
+        parts.append('   "citations": ["已读产物编号或原文locator"]}')
         parts.append("discover=发现候选, read=核验(read_raw的locator会记入已读来源), answer=回答")
-        parts.append("复杂发现可用 hybrid_recall；按候选 kind 与 read_action/read_input 读取当前知识或来源。KU/Question/Wiki 保留条件、草稿及未决项，仍须 read_raw 取证；多路命中不提高科学确定性。")
+        parts.append("复杂发现可用 hybrid_recall；按候选 kind 与 read_action/read_input 读取当前知识或来源。KU/Question/Wiki 保留条件、草稿及未决项，按已读产物范围综合并注明出处。逐字引用或原文核验才在授权范围内 read_raw，单独说明缺口；多路命中不提高科学确定性。")
         parts.append("KU content_role 说明内容用途；Question 的 source_question_status 只说明本来源处理了或留下了该问题，不代替本库回答状态或科学界解决状态。")
         parts.append("answer的citations必须全部来自已读来源")
         return "\n".join(parts)
@@ -200,6 +201,7 @@ class AgentLoop:
 
     def _snapshot(self) -> dict:
         return {"read_sources": self.citation_guard.read_sources,
+                "product_catalog": self.citation_guard.products,
                 "events": len(self.session_log.events()),
                 "tool_names": self.registry.names()}
 

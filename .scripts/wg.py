@@ -82,7 +82,7 @@ def envelope(action, result, sources=None, status="ok", error="", ok=None):
         "error": error,
     }
     import artifact_usage
-    usage = artifact_usage.for_action(action, ok=ok is True and not error)
+    usage = artifact_usage.for_action(action, ok=ok is True and not error, content=result)
     if usage:
         out["usage"] = usage
     print(json.dumps(out, ensure_ascii=False))
@@ -222,6 +222,10 @@ def cmd_hybrid_recall(args):
 
 def cmd_read_raw(args):
     raw = args.locator
+    access = qa.evidence.current()
+    if access.limited:
+        excerpt = access.read(REPO, raw, RAW_PREVIEW_CHARS)
+        return envelope("read-raw", excerpt, sources=[raw], status="ok")
     path_part, loc = sl.split_locator(raw)
     if not path_part:
         path_part = raw
@@ -229,7 +233,7 @@ def cmd_read_raw(args):
     if target is None:
         return envelope("read-raw", {"locator": raw}, status="error",
                         error=f"raw 路径未解析: {path_part}")
-    qa.check_path_scope(target)
+    qa.check_original_path(target)
     requested_rel = str(target.resolve().relative_to(REPO)) if target.is_absolute() else str(target)
     if not loc or loc == "全篇":
         return envelope("read-raw", {"locator": raw, "path": requested_rel}, status="error",
@@ -242,8 +246,8 @@ def cmd_read_raw(args):
             error="companion 与原件绑定失效，须重新生成后再查询",
         )
     source_target, read_target = sl.evidence_targets(target, loc)
-    qa.check_path_scope(source_target)
-    qa.check_path_scope(read_target)
+    qa.check_original_path(source_target)
+    qa.check_original_path(read_target)
     source_rel = str(source_target.resolve().relative_to(REPO))
     read_rel = str(read_target.resolve().relative_to(REPO))
     status = sl.locator_status(loc, read_target)
@@ -668,7 +672,12 @@ def cmd_workspace(args):
 
 def cmd_library_or_graph(args):
     """Expose deterministic functions through the standard WG result envelope."""
-    if args.cmd == 'slide-library':
+    if args.cmd == 'public-knowledge':
+        script, forwarded = 'public_knowledge.py', args.edition_args
+        if forwarded[:1] == ['serve']:
+            return envelope(args.cmd, None, status='error', ok=False,
+                            error='Use python3 .scripts/public_knowledge.py serve <edition> for an interactive preview.')
+    elif args.cmd == 'slide-library':
         script, forwarded = 'slide_library.py', args.library_args
     elif args.cmd == 'presentation-asset':
         script, forwarded = 'presentation_asset.py', args.asset_args
@@ -832,6 +841,16 @@ def cmd_science_exhibit(args):
     failed = code != 0 or result.get("status") == "error"
     return envelope("science-exhibit", result, status="error" if failed else "ok", ok=not failed,
                     error=result.get("error", error.strip())[:500] if failed else "")
+
+
+def cmd_project_prep(args):
+    code, output, error = run_script([sys.executable, str(SCRIPTS / "project_prep.py"), *args.prep_args])
+    try:
+        result = json.loads(output)
+    except json.JSONDecodeError:
+        return envelope("project-prep", None, status="error", error=(error or output).strip()[:500])
+    return envelope("project-prep", result, status="error" if code else "ok",
+                    ok=not code, error=result.get("error", ""))
 
 
 def cmd_author_works(args):
@@ -1087,6 +1106,12 @@ def build_parser():
     p = sub.add_parser("science-exhibit", help="论文到公众科普展板：源绑定创作、局部修订与本地草稿导出")
     p.add_argument("exhibit_args", nargs=argparse.REMAINDER)
     p.set_defaults(func=cmd_science_exhibit)
+    p = sub.add_parser("public-knowledge", help="独立线上知识系统的书目盘点、快照生成与离线查询")
+    p.add_argument("edition_args", nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_library_or_graph)
+    p = sub.add_parser("project-prep", help="项目准备，核对材料、按需补充、凝练项目题目与核心科学问题")
+    p.add_argument("prep_args", nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_project_prep)
     p = sub.add_parser("author-works", help="按作者完整枚举库内成果候选、Raw证据、重复组和分类统计")
     p.add_argument("author_args", nargs=argparse.REMAINDER)
     p.set_defaults(func=cmd_author_works)
@@ -1157,8 +1182,11 @@ def main(argv=None):
             paths = [getattr(args, key, "") for key in ("page", "locator")]
             scope = qa.scope_for(args.subproject or getattr(args, "domain", ""), *paths)
             with qa.query_scope(scope):
+                access = qa.evidence.current()
+                if not access.workspace and args.cmd not in {"hybrid-recall", "read-raw"}:
+                    raise ValueError("restricted: workspace not authorized")
                 for path in paths:
-                    if path:
+                    if path and not (access.limited and args.cmd == "read-raw"):
                         qa.check_path_scope(path)
                 return args.func(args)
         return args.func(args)

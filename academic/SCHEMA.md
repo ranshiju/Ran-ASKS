@@ -115,6 +115,8 @@ sources:
 source_type: official-doc | speech-recognition | ocr | web | discussion
 date: YYYY-MM-DD          # 会议纪要自动从路径提取
 authors: ["作者A", "作者B"]   # (2026-07-23 新增) 完整作者列表,从 raw 作者行忠实提取(见 INGEST),review/group/专利类页面可省略
+doi: "10.1234/example"     # paper-summary 可选，仅回填已核定论文自身标识
+arxiv_id: "2101.12345v2"  # 可选，保留来源给出的版本，未知不补
 confidence: high | medium | low
 # (v4,2026-07-25 主数据化) tags/keywords/aliases/abbreviations 字段已删:
 #   tags/keywords → 功能被 graph.db 邻接节点覆盖

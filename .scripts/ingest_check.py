@@ -526,6 +526,13 @@ def check_bibliographic_consistency(path, fm):
             published_year = match.group(1)
             break
     expected_year = published_year or str(bibliography.get("year") or "").strip()
+    if str((bibliography.get("evidence") or {}).get("venue", "")).startswith("pdf_layout_front_matter."):
+        # Recheck immutable historical layout evidence just as re-ingestion
+        # does. Never relax a publication receipt or silently accept stale text.
+        from ingest_paper import repair_layout_venue
+        bibliography, removed = repair_layout_venue(bibliography)
+        if removed and _venue_key(removed) == _venue_key(fm.get("venue")):
+            return ["bibliographic: venue 来源为正文中的普通词组，需重新核对出处"]
     expected_venue = str(bibliography.get("venue") or "").strip()
     venue_candidates = [expected_venue] if expected_venue else []
     for item in (bibliography.get("layout_candidates") or {}).get("venues") or []:

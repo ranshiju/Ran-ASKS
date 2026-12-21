@@ -1,188 +1,188 @@
 {
-  "manifest_sha256": "be1f0b54fd9b33818c35bdecb35cf7a7c3705df285ea1b3bd9e7d4916273856a",
-  "payload_sha256": "644f96793e540c938c517301513ef3b504b7ff5bbea2996d199e4a8cbe028766",
+  "manifest_sha256": "6edeb6ed7d4c7de355e2bef90339e9024993c175360415b61c74c253b46b8ec2",
+  "payload_sha256": "9e16be69ce184560d8a965a08c0b3c76ac6a87e97518adfe829c1c03a74afeb0",
   "pdf_render_health": {
     "docs/introduction/ASKS-Chinese-Introduction-2026-09-03.pdf": {
       "page_count": 34,
       "pages": [
         {
-          "ink_pixels": 20987,
+          "ink_pixels": 21166,
           "page": 1,
-          "text_chars": 593
+          "text_chars": 600
         },
         {
-          "ink_pixels": 22840,
+          "ink_pixels": 23222,
           "page": 2,
-          "text_chars": 936
+          "text_chars": 947
         },
         {
-          "ink_pixels": 22472,
+          "ink_pixels": 22471,
           "page": 3,
           "text_chars": 886
         },
         {
-          "ink_pixels": 22266,
+          "ink_pixels": 22265,
           "page": 4,
           "text_chars": 835
         },
         {
-          "ink_pixels": 23311,
+          "ink_pixels": 24026,
           "page": 5,
-          "text_chars": 915
+          "text_chars": 955
         },
         {
-          "ink_pixels": 25847,
+          "ink_pixels": 25928,
           "page": 6,
+          "text_chars": 1000
+        },
+        {
+          "ink_pixels": 25767,
+          "page": 7,
+          "text_chars": 998
+        },
+        {
+          "ink_pixels": 22123,
+          "page": 8,
+          "text_chars": 876
+        },
+        {
+          "ink_pixels": 22036,
+          "page": 9,
+          "text_chars": 858
+        },
+        {
+          "ink_pixels": 25647,
+          "page": 10,
+          "text_chars": 1040
+        },
+        {
+          "ink_pixels": 22708,
+          "page": 11,
+          "text_chars": 887
+        },
+        {
+          "ink_pixels": 32271,
+          "page": 12,
+          "text_chars": 931
+        },
+        {
+          "ink_pixels": 16999,
+          "page": 13,
+          "text_chars": 1375
+        },
+        {
+          "ink_pixels": 21307,
+          "page": 14,
+          "text_chars": 832
+        },
+        {
+          "ink_pixels": 21935,
+          "page": 15,
+          "text_chars": 931
+        },
+        {
+          "ink_pixels": 23774,
+          "page": 16,
+          "text_chars": 1067
+        },
+        {
+          "ink_pixels": 24502,
+          "page": 17,
+          "text_chars": 946
+        },
+        {
+          "ink_pixels": 23695,
+          "page": 18,
+          "text_chars": 1058
+        },
+        {
+          "ink_pixels": 20476,
+          "page": 19,
+          "text_chars": 849
+        },
+        {
+          "ink_pixels": 24156,
+          "page": 20,
+          "text_chars": 1119
+        },
+        {
+          "ink_pixels": 23548,
+          "page": 21,
+          "text_chars": 1010
+        },
+        {
+          "ink_pixels": 22644,
+          "page": 22,
+          "text_chars": 975
+        },
+        {
+          "ink_pixels": 24135,
+          "page": 23,
           "text_chars": 1028
         },
         {
-          "ink_pixels": 23767,
-          "page": 7,
-          "text_chars": 914
-        },
-        {
-          "ink_pixels": 22420,
-          "page": 8,
-          "text_chars": 886
-        },
-        {
-          "ink_pixels": 24648,
-          "page": 9,
-          "text_chars": 969
-        },
-        {
-          "ink_pixels": 22458,
-          "page": 10,
-          "text_chars": 892
-        },
-        {
-          "ink_pixels": 23040,
-          "page": 11,
-          "text_chars": 733
-        },
-        {
-          "ink_pixels": 30929,
-          "page": 12,
-          "text_chars": 989
-        },
-        {
-          "ink_pixels": 20756,
-          "page": 13,
-          "text_chars": 1332
-        },
-        {
-          "ink_pixels": 23911,
-          "page": 14,
-          "text_chars": 835
-        },
-        {
-          "ink_pixels": 22888,
-          "page": 15,
-          "text_chars": 1036
-        },
-        {
-          "ink_pixels": 24548,
-          "page": 16,
-          "text_chars": 1024
-        },
-        {
-          "ink_pixels": 21724,
-          "page": 17,
-          "text_chars": 872
-        },
-        {
-          "ink_pixels": 23397,
-          "page": 18,
-          "text_chars": 1026
-        },
-        {
-          "ink_pixels": 23759,
-          "page": 19,
-          "text_chars": 1051
-        },
-        {
-          "ink_pixels": 21555,
-          "page": 20,
-          "text_chars": 942
-        },
-        {
-          "ink_pixels": 25841,
-          "page": 21,
-          "text_chars": 1101
-        },
-        {
-          "ink_pixels": 22175,
-          "page": 22,
-          "text_chars": 966
-        },
-        {
-          "ink_pixels": 23178,
-          "page": 23,
-          "text_chars": 950
-        },
-        {
-          "ink_pixels": 22603,
+          "ink_pixels": 22193,
           "page": 24,
-          "text_chars": 897
+          "text_chars": 879
         },
         {
-          "ink_pixels": 24892,
+          "ink_pixels": 22589,
           "page": 25,
-          "text_chars": 1029
+          "text_chars": 963
         },
         {
-          "ink_pixels": 24519,
+          "ink_pixels": 23143,
           "page": 26,
-          "text_chars": 936
+          "text_chars": 907
         },
         {
-          "ink_pixels": 25332,
+          "ink_pixels": 21911,
           "page": 27,
-          "text_chars": 1090
+          "text_chars": 895
         },
         {
-          "ink_pixels": 28183,
+          "ink_pixels": 26568,
           "page": 28,
-          "text_chars": 1164
+          "text_chars": 1161
         },
         {
-          "ink_pixels": 25266,
+          "ink_pixels": 27085,
           "page": 29,
-          "text_chars": 1077
+          "text_chars": 1099
         },
         {
-          "ink_pixels": 21940,
+          "ink_pixels": 25209,
           "page": 30,
-          "text_chars": 837
+          "text_chars": 1022
         },
         {
-          "ink_pixels": 22824,
+          "ink_pixels": 23002,
           "page": 31,
-          "text_chars": 948
+          "text_chars": 952
         },
         {
-          "ink_pixels": 24698,
+          "ink_pixels": 25597,
           "page": 32,
-          "text_chars": 1025
+          "text_chars": 1003
         },
         {
-          "ink_pixels": 26350,
+          "ink_pixels": 24969,
           "page": 33,
-          "text_chars": 1041
+          "text_chars": 1018
         },
         {
-          "ink_pixels": 13924,
+          "ink_pixels": 23092,
           "page": 34,
-          "text_chars": 667
+          "text_chars": 1033
         }
       ]
     }
   },
   "schema": "wikigraph-public-release-provenance-v1",
   "source": {
-    "commit": "5b0e4cd393c59fe8888c39dccb3f631ad776401a",
+    "commit": "ac73d2d3f7f6f833ad9dc10adbc80c2c8ab5a313",
     "mode": "committed",
-    "tree": "233fba3eea23b3f4c6060fb9e4ffba8c8d7b7b29"
+    "tree": "d0f7e5486f5bc4067c86f5f719dc0f68cac99809"
   },
-  "version": "0.33.0"
+  "version": "0.34.0"
 }

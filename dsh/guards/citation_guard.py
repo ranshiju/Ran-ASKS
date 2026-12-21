@@ -16,6 +16,7 @@ from dsh.harness import ToolExecution, ToolExecutionResult
 SCRIPTS = Path(__file__).resolve().parents[2] / ".scripts"
 sys.path.insert(0, str(SCRIPTS))
 import query_actions
+import query_evidence
 
 
 @dataclass
@@ -28,18 +29,23 @@ class CitationCheck:
 
 
 class CitationGuard:
-    """回答引用核验 guard。
-
-    跟踪 read_raw 成功调用的 locator，在最终回答时验证引用。
-    """
+    """单独登记已读产物与成功读取的原文范围。"""
 
     def __init__(self):
         self.read_sources: list[str] = []
+        self.products = {}
 
     def on_post_execute(self, exec_ctx: ToolExecution,
                         result: ToolExecutionResult):
         """read_raw 成功时记录已读 locator 及其可引用原件。"""
-        if exec_ctx.name == "read_raw" and not result.is_error:
+        if result.is_error or not result.content or result.content.startswith(("[ERROR", "ValueError:", "FileNotFoundError:", "PermissionError:")):
+            return None
+        product = query_evidence.product_from_read(exec_ctx.name, result.content)
+        if product:
+            self.products[product["id"]] = product
+        if exec_ctx.name == "read_raw":
+            if query_evidence.current().limited and "[raw source=" not in result.content:
+                return None
             locator = exec_ctx.arguments.get("locator", "")
             for source in query_actions.raw_citation_sources(locator):
                 if source and source not in self.read_sources:
@@ -51,10 +57,13 @@ class CitationGuard:
         if not citations:
             return CitationCheck(ok=False, status="no_citations",
                                  message="回答无引用")
-        unverified = [c for c in citations if c not in self.read_sources]
+        unverified = [c for c in citations if c not in self.read_sources and c not in self.products]
         if unverified:
             return CitationCheck(ok=False, status="unverified",
                                  unverified=unverified, count=len(citations),
-                                 message=f"以下引用未经 read_raw 核验: {unverified}")
+                                 message=f"以下引用缺少已读记录: {unverified}")
+        if any(c in self.products for c in citations):
+            return CitationCheck(ok=True, status="product_read" if all(c in self.products for c in citations) else "mixed",
+                                 count=len(citations), message="产物引用只核对已读版本")
         return CitationCheck(ok=True, status="verified", count=len(citations),
                              message=f"全部 {len(citations)} 条引用已核验")

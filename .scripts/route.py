@@ -261,6 +261,8 @@ CAPABILITY_ROUTES = {
     "manuscript-question": {"general": [("operations/research/manuscript-question.md", None)]},
     "manuscript-evaluation": {"general": [("operations/research/manuscript-evaluation.md", None)]},
     "citing-papers": {"general": [("operations/CITING_PAPERS.md", None)]},
+    "public-knowledge": {"general": [("operations/PUBLIC_KNOWLEDGE.md", None)]},
+    "project-prep": {"general": [("operations/PROJECT_PREP.md", None)]},
     "paper-impact": {"general": [("operations/PAPER_IMPACT.md", None)]},
     "review": {"general": [("operations/REVIEW.md", None)]},
     "illustration": {"general": [("operations/ILLUSTRATION.md", None)]},
@@ -378,6 +380,8 @@ def split_misses(misses):
 def emit_query_profile(query, profiles, stage, output_format, subproject="", topic="auto"):
     sections = list(QUERY_STAGE_SECTIONS[stage])
     private = subproject == "private"
+    if not private:
+        sections.insert(0, "逐来源使用原文")
     if not private and stage in {"start", "evidence"}:
         sections.append("科研代码证据")
     topic = resolve_query_topic(query, subproject, topic)

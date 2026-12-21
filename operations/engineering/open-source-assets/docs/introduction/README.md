@@ -12,7 +12,13 @@ text coverage and rendering. Earlier releases retained the original Word layout
 and appended updates; those statements below describe their historical editions.
 The repository does not rely on GitHub's PDF previewer.
 
-## Current edition: v0.33.0 / 当前版本
+## Current edition: v0.34.0 / 当前版本
+
+The December 21 edition shows how to compare two papers when only one original is available. It explains how to trace a reference, report what you checked, share a reviewed knowledge package and resume a grant application.
+
+2026 年 12 月 21 日版以只有一篇原文时如何比较两篇论文为例，介绍文献溯源、核验范围和知识包分享前的检查，并说明如何接续科研项目申报准备。
+
+## Previous edition: v0.33.0 / 历史版本
 
 The December 19 edition walks through assigning files in a mixed inbox, checking what remains after ingestion, and reviewing slide transitions. It links to two physics lessons and an illustrated article on knowledge shared across documents.
 

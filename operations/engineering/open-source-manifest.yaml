@@ -183,6 +183,8 @@ include:
   - .github/workflows/gallery-pages.yml
   - preprocess.py
   # Includes local-only presentation runtime/state/renderer/delivery and isolated regression fixtures.
+  # Reusable project-prep CLI, regression and contract are covered by the
+  # scripts and operations globs. Per-application projects/ records stay local.
   - .scripts/**
   - computing/code-library/src/tensor_train.py
   - computing/code-library/tests/test_tensor_train.py

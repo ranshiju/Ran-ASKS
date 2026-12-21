@@ -7,6 +7,27 @@ manifests and checksums.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-21
+
+### Version decision / 版本判断
+
+- MINOR: Add per-source access for academic queries, reviewed knowledge packages and grant application preparation while keeping existing query and intake commands compatible.
+- MINOR（中文）：新增学术查询逐来源访问控制、经审阅的知识包和科研项目申报准备功能，兼容已有查询与摄入命令。
+
+### Highlights
+
+- Compare papers in one academic query even when only some originals are available. Cite the work and the version of the material you read. Reserve original verification for passages you actually checked.
+- Verify and search a reviewed knowledge package locally. Readers can follow bibliographic references and connect permitted originals in their own workspace. Check redistribution rights before sharing a package.
+- Preserve versioned arXiv identifiers and confirmed DOIs during paper intake. Check assumptions, the direction of comparisons and the distinction between per-step and total cost.
+- Resume a grant application in its own folder. Review the supporting materials, then refine the title and core scientific questions.
+
+### 主要更新
+
+- 同一次学术查询可以比较原文可用性不同的论文。逐项注明文献和已读产物版本，只有实际核读的段落才标为已核对原文。
+- 支持在本地校验、检索和对照经审阅的知识包。读者可以追溯文献，在自己的工作区接入获准使用的原件。分享前仍须审查内容和传播权利。
+- 论文摄入保留带版本的 arXiv 编号和已确认的 DOI，加强对适用条件、比较方向、单步成本和总成本的检查。
+- 科研项目申报可按目录接续，先梳理材料，再凝练题目和核心科学问题。
+
 ## [0.33.0] - 2026-12-19
 
 ### Version decision / 版本判断
@@ -1048,5 +1069,7 @@ manifests and checksums.
 
 [0.32.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.32.0
 
-[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.33.0...HEAD
 [0.33.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.33.0
+
+[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.34.0

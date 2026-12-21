@@ -461,6 +461,9 @@ def main() -> None:
         assert (destination / ".scripts/route.py").is_file()
         for registry_path in (
             ".scripts/function_registry.py",
+            ".scripts/project_prep.py",
+            ".scripts/test_project_prep.py",
+            "operations/PROJECT_PREP.md",
             ".scripts/test_function_registry.py",
             "dsh/function_catalog.py",
             "operations/config/function-registry.yaml",
