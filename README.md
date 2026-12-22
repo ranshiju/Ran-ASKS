@@ -1,5 +1,5 @@
 # Ran-ASKS: Agent-Native Scientific Knowledge System
-> Current main version: v0.34.1
+> Current main version: v0.35.0
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
@@ -69,7 +69,26 @@ the work, the material used and any original passages checked.
 Follow the links to read an explanation and, when permitted, check the
 corresponding source passage.*
 
-## What's new in v0.34.1
+## What's new in v0.35.0
+
+“Which comparisons should I revisit after correcting the cost estimate in
+one paper guide?” You can now [trace individual claims](operations/engineering/knowledge-units.md#claim-maintenance)
+in comparisons, reviews and synthesized knowledge units. Record the section
+and version of each guide you used. Distinguish what a paper reports from
+your own interpretation. After an edit, [check which registered claims need review](operations/engineering/knowledge-units.md#paper-impact)
+without opening the originals or rewriting any conclusions.
+
+To share a comparison, [select the claims for a knowledge package](operations/PUBLIC_KNOWLEDGE.md#claim-edition).
+Review the wording, conditions, references and distribution rights. The
+builder checks the selected evidence again and keeps local review notes
+out of the package. Readers can trace the papers even without the originals.
+Verifying a quotation still requires access to the relevant passage.
+
+Meeting notes can show who hands work to whom and cite the supporting
+passage. When you resume an [inbox batch](operations/INBOX.md), the report
+keeps the initial list of remaining files alongside the latest check.
+
+### Offline reading budgets in v0.34.1
 
 A fresh installation can calculate a reading budget offline. If the tokenizer
 vocabulary is missing or damaged, queries and knowledge compilation use a

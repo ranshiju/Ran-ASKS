@@ -12,7 +12,13 @@ text coverage and rendering. Earlier releases retained the original Word layout
 and appended updates; those statements below describe their historical editions.
 The repository does not rely on GitHub's PDF previewer.
 
-## Current edition: v0.34.1 / 当前版本
+## Current edition: v0.35.0 / 当前版本
+
+The December 22 edition follows a cost comparison through a correction to one paper guide. It shows how to find affected claims, select material for a reviewed package and check a meeting handoff after resuming an inbox batch.
+
+2026 年 12 月 22 日版以两种算法的成本比较为例，介绍导读修订后如何反查相关陈述、逐项选编知识包，以及如何核对会议交接和收件箱续跑记录。
+
+## Previous edition: v0.34.1 / 历史版本
 
 The December 21 patch explains how to interpret reading budgets when a local tokenizer vocabulary is unavailable.
 

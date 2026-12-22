@@ -821,6 +821,14 @@ nodes:
     path: .scripts/test_answer_judge.py
     kind: test
     role: evidence-profile-derivation-consumption-and-prompt-boundary-regression
+  claim_attribution:
+    path: .scripts/claim_attribution.py
+    kind: implementation
+    role: shared-reviewed-claim-spans-and-bidirectional-version-checks-for-academic-products
+  claim_attribution_test:
+    path: .scripts/test_claim_attribution.py
+    kind: test
+    role: scoped-cross-document-read-and-incremental-review-regression
   query_evidence:
     path: .scripts/query_evidence.py
     kind: implementation
@@ -1864,7 +1872,19 @@ edges:
   - author_works
 - - public_knowledge
   - uses
-  - graph_lib
+  - wiki_locator
+- - public_knowledge
+  - uses
+  - query_evidence
+- - public_knowledge
+  - uses
+  - claim_attribution
+- - public_knowledge
+  - uses
+  - query_actions
+- - public_knowledge
+  - tested_by
+  - claim_attribution_test
 - - public_knowledge_ops
   - governs
   - public_knowledge
@@ -2519,6 +2539,48 @@ edges:
 - - query_actions
   - uses
   - query_evidence
+- - query_actions
+  - uses
+  - wiki_locator
+- - query_actions
+  - uses
+  - claim_attribution
+- - wg
+  - uses
+  - claim_attribution
+- - claim_attribution
+  - uses
+  - query_evidence
+- - claim_attribution
+  - uses
+  - knowledge_store
+- - claim_attribution
+  - uses
+  - wiki_locator
+- - claim_attribution
+  - tested_by
+  - claim_attribution_test
+- - query_actions
+  - tested_by
+  - claim_attribution_test
+- - wg
+  - tested_by
+  - claim_attribution_test
+- - query_evidence
+  - tested_by
+  - claim_attribution_test
+- - dsh_guards
+  - uses
+  - query_evidence
+- - unified_retrieval_ops
+  - governs
+  - claim_attribution
+- - knowledge_units_ops
+  - governs
+  - claim_attribution
+- - guidance
+  - documents
+  - claim_attribution
 - - query_orchestrate
   - uses
   - query_evidence
@@ -4888,11 +4950,12 @@ capabilities:
     - public_knowledge
     - public_knowledge_reader
     - public_knowledge_explore
+    - claim_attribution
     forbidden:
     - llm_structured
     - graph_ingest
     guardrails:
-    - Explicit offline editions keep reviewed citations and attribution. Inventory reads local source metadata. Drafts use this inventory and explicitly selected paper introductions only.
+    - Explicit offline editions keep reviewed citations and attribution. Ordinary drafts use selected papers. Local claim drafts use only selected registered claims and their cited Wiki sections. Keep private bindings out of the edition.
     - A missing Raw file never enables edition mode. Ordinary query and source checks remain unchanged.
     - Optional first-page PDF inspection is local to compilation. Reviewed questions return cited entries. Related concepts cannot authorize factual inference or trigger remote generation.
   project-prep:
@@ -5167,6 +5230,7 @@ capabilities:
     optional:
     - query_actions
     - query_evidence
+    - claim_attribution
     - code_library_ops
     - node_semantics
     - graph_dump
@@ -5514,6 +5578,7 @@ verification:
   - python3 .scripts/function_registry.py validate --runtime
   - python3 .scripts/engineering_graph.py validate
   public_knowledge:
+  - python3 .scripts/test_claim_attribution.py
   - python3 .scripts/test_public_knowledge.py
   - python3 .scripts/test_function_registry.py
   - python3 .scripts/test_wg.py
@@ -5580,6 +5645,9 @@ verification:
   - python3 .scripts/test_open_source_release.py
   - python3 .scripts/function_registry.py validate --runtime
   - python3 .scripts/engineering_graph.py validate
+  claim_attribution:
+  - python3 .scripts/test_claim_attribution.py
+  - python3 .scripts/test_query_evidence.py
   query_evidence:
   - python3 .scripts/test_query_evidence.py
   query_actions:
@@ -6058,6 +6126,9 @@ script_contracts:
     - python3 .scripts/test_workspace_checkpoint.py
   public_knowledge:
     preconditions:
+    - The editable selection inside a new claim draft is local-only. Validate complete bindings before projecting ordinary v2. New exports reject local identifiers and path variants without changing historic edition verification.
+    - Shared local claim editing rechecks the selected target spans, exact paper versions, roles and bibliography at review and build. Author the public prose separately. Bind the review digest to both the private mapping and the reviewed public selection. Existing v1/v2 standalone reading never consults the workspace.
+    - Shared inventory and draft read only workspace Wiki when a query access manifest allows workspace products, otherwise deny workspace access. Keep Content review material in private bindings and out of selection.
     - Shared deterministic CLI. Selected bibliographic metadata is local until a versioned editorial selection is explicitly reviewed.
     - Keep v1 editions verifiable. V2 questions reference included entries only. Relation labels describe navigation, with the cited entry as provenance.
     writes:
@@ -6907,6 +6978,7 @@ script_contracts:
     - python3 .scripts/test_open_source_release.py
   ingest_inbox:
     preconditions:
+    - shared 原整箱接续复查仅观察剩余项，保留首次扫描快照与最近检查时间。历史维护对账仅显式要求时追加只读复查，不清理目录。
     - shared 整箱计划与实际分发共用 inbox_plan 的逐项来源和域判定。--subproject-for 仅匹配本批原始路径，优先于显式整批域和自动判定，分类续跑保留参数。论文固定 academic，已锁定事务用原域，域不明确的普通文档须复核
     - shared 版本提示仅供参考。日期或期次不同的会议记录不建议关联，同场修订件仍可提示
     - shared 整箱收尾回执与紧凑输出包含 inbox_remaining，分开表达处理状态与磁盘剩余项
@@ -7670,8 +7742,23 @@ script_contracts:
     - python3 .scripts/test_extractor.py
     - python3 .scripts/test_inbox_finalize.py
     - 检查 paper.md 并继续骨架/摄入流程
+  claim_attribution:
+    preconditions:
+    - Explicit local edition preparation may read only requested registered items and their cited paper products. No originals, unselected dependencies, graph queries, or transfer of internal review excerpts into public text.
+    - Explicit wg knowledge attribution-impact checks only supplied academic paper pages against validated registration metadata, once per matching page. Report changed or unavailable dependencies separately from incomplete coverage. Do not treat a match as evidence or as validation of the target.
+    - Shared academic workspace only. Agent selects unique target spans, roles and specific paper Wiki reads. Resolve each distinct dependency once per read through the scoped host reader. No inference from bibliographies or similarity.
+    writes:
+    - Explicit wg knowledge attribution-apply rechecks reviewed digest under target lock and atomically replaces only the target attribution metadata. Read and preview are side-effect free.
+    forbidden:
+    - Revising source products, granting access, automatic semantic reassessment, or issuing claim receipts for missing, changed or ambiguous dependencies. No graph, Raw, index or edition writes.
+    verify:
+    - python3 .scripts/test_claim_attribution.py
+    - python3 .scripts/test_query_evidence.py
+    - python3 .scripts/engineering_graph.py validate
   query_evidence:
     preconditions:
+    - For restricted section references, authorize each locator before checking its bound original. Reuse availability metadata only inside the current reference list. Never retain original bytes or widen an allowed span.
+    - Successful content reads may additionally return scoped claim citations. Match each to the actual target span and its version. Agent and API keep distinct citation loops.
     - Verify authorized Source-first carriers against their managed receipt and original before reporting availability or returning lines. Original paths identify the source only and never grant read or citation rights beyond the allowed range.
     - Shared Wiki reading distinguishes section footnotes from a single paper summary with only bibliographic attribution. Never infer a source range or grant original verification from a document link.
     - Shared deterministic query layer. Host controls source permissions, edition digest and work bindings. Neither caller inputs nor content can grant access.
@@ -7684,6 +7771,8 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   query_actions:
     preconditions:
+    - Shared Wiki identity calculation is snapshot-local. The impact path uses the same section and bibliography identity without accessing Raw, returning text, or issuing read receipts.
+    - Shared document_only attribution may follow a unique subsection of a single-source uncited paper Content snapshot. Preserve the actual section address and never inherit other sections' Raw citations.
     - query_actions read_raw and wg read-raw share the existing 12000-character per-excerpt limit, with wg bound to the shared constant so Source structural reading suggestions are usable across Agent/API/DSH. Oversized reads remain errors without evidence promotion. After existing scope and companion checks, shared read_size guidance discloses the actual cap and bounded whole-line suggestions within the requested range. Callers choose later reads through the normal validator; no automatic splitting/execution, extra retries or cumulative budget extension.
     - hybrid Source grouping preserves the selected passage's explicit structural read_input when present, alongside its unchanged index locator/excerpt and alternate matched locators; it does not silently narrow the reading suggestion or independently expand Raw.
     - shared query scope selects public or private across discovery, Wiki, Raw and companion reads; nested actions cannot change storage domain
@@ -7769,6 +7858,7 @@ script_contracts:
     - python3 .scripts/test_ingest_admin.py
   ingest_common:
     preconditions:
+    - shared 原整箱事务续跑对账时保留 initial_inbox_remaining，复用整箱只读复查刷新 inbox_remaining，保留原事务与首次结果。
     - shared 长文保留 Raw 行号与原件，异常英文段按同源 PDF 文本核对，API 在原总预算内为正文指向及关键实验附录分配有界证据，保留条件段优先级。
     - shared resume 复用维护回执前核对 completed 事务及 Hub 图输入摘要哈希；覆盖不足进入原统一维护，覆盖不变的 publication 故障只重试发布，不丢弃既有方向裁决；新 inbox 导致延期时同步父报告及共享回执，保留旧待审动作
     - shared 论文缩减上下文按有界证据段组保留公式、邻接定义和限制，子节可完整容纳时整体选择；总预算与原始行号不变，候选选择不构成语义完整性证明
@@ -7908,6 +7998,7 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   meeting_compiler_repair:
     preconditions:
+    - shared 候选和行补丁合并后复用同一份已绑定的归一结果，仍对全部记录检查，修订请求保持原候选哈希。
     - shared 针对 validator 指出的无支持缩写提供有界原文逐字出现的 evidence_id 候选；只作补读导航，不自动绑定、扩写或证明人物/关系支持；API记录修复与Agent任务共享，诊断不复制原文
     - shared 复用 parser、IR/术语、原文替换与学生目录校验，汇总可解析当前协议中的独立错误；不宣称覆盖正文语义
     - shared 记录补丁绑定完整旧输出与逐条原记录 hash，只能覆盖请求列出的全部记录；最多16条，删除须带理由且由程序逐条 allow_remove 授权，仅可选 relations 和已有学生目录中无目标的 person_updates 投影可删除；目录缺失/不合法、身份缺失或 key/人物页/姓名任一匹配已有学生时不准删除投影，核心 typed 记录只能替换；未点名内容保持，合并后重新执行全部原校验
@@ -7922,6 +8013,7 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   meeting_compiler_contract:
     preconditions:
+    - shared v3 编译在有本次目录时才允许单条最多16个已绑定编号中逐字相同的重复项保序归一，保留有界诊断。最终 validator 和修订输入仍严格。交接按各人动作区分，关系须能从所引证据说明两端联系。
     - shared 允许格式合法的 original 等于 replacement；应用时先验证全部原串在来源中精确存在，再跳过无变化项，原提议保留追踪；实际替换仍校验重复/重叠并非级联应用
     - shared record contract 的身份留空说明只给 attendees/reports/tasks；relations 端点必填，重要但未关联身份的关系保留在 Wiki 原称呼和 Raw 引用中，不生成空端点或猜人物
     - shared Wiki 叙事连接前述质疑/方案与后续澄清、更正或撤回，保留未决分歧及来源归属；较晚的自述和助手解释不自动视为已证实结论
@@ -7943,6 +8035,7 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   ingest_paper:
     preconditions:
+    - Shared Agent and API writing guidance checks whether a result can be understood independently during the existing reading and drafting pass. No additional model pass or mandatory section template.
     - Agent/API 共享的论文正文应保留支持独立理解的条件、指标与适用边界。程序从锁定书目投影 DOI 和带版本的 arXiv 编号，缺失时留空，提交前核对。
     - shared 论文校验排除只定位章节标题的正文脚注，版面刊名排除正文中的歧义刊名词。Agent 长文按需提供原行补读入口，API 保留实际取证行与解析异常诊断。
     - shared论文任务内容协议在初始prepare、read和legacy reopen复用；API失败接管保留candidate-id-v2及锁定范围，结构化read返回Wiki/semantic规则、实际scope和可执行read/check/commit。单项/batch/inbox交接给出read入口，不用不可执行符号串作为恢复命令
@@ -8099,6 +8192,7 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   ingest_meeting:
     preconditions:
+    - shared 正文明确标注的证据和导航共用本次会议目录生成脚注，重复投影保留正文引用。非法或未绑定的会议脚注拒绝，正文独立写明结论、条件和未决分歧。
     - shared MEETING_DOMAINS 统一来源域、目录、Wiki 类型与默认状态；API prompt、Agent 模板、validator、索引和日志共同消费，未知域或事务路径跨域冲突在语义执行前拒绝
     - API 会议运输失败在本次调用立即停止；后续显式 resume 仅对已记录的 network transient、未提交的编译失败，消费原 infrastructure 剩余预算恢复 write_wiki，保留失败尝试/内容修订预算；耗尽、认证及未知错误不重试，Agent 不隐式调用 API
     - API attempt state 留存有界解析诊断（种类、阶段、字段 issues 与语法坐标），不复制响应全文或原文附近片段；完整输出仍在权限受限的临时文件供 hash 绑定重试使用，完成后的清理沿用 cleanup_pending/cleanup_error

@@ -43,14 +43,22 @@ def inspect_output(text: str, *, source_text: str | None = None,
                    evidence_catalog: list[dict] | None = None,
                    guidance_catalog: dict | None = None) -> tuple[dict | None, str, dict]:
     """Collect independent current-protocol errors before consuming a revision."""
-    proposal, error, diagnostic = contract.parse_proposal_detailed(text)
+    ids = {row["evidence_id"] for row in evidence_catalog} if evidence_catalog is not None else None
+    proposal, error, diagnostic = contract.parse_proposal_detailed(text, evidence_ids=ids)
     if source_text is None and evidence_catalog is None and guidance_catalog is None:
         return proposal, error, diagnostic
-    try:
-        preprocess = _json_section(text, contract.PREPROCESS_DELIMITER, contract.WIKI_DELIMITER)
-        ir = _json_section(text, contract.MEETING_IR_DELIMITER)
-    except (ValueError, TypeError):
-        return proposal, error, diagnostic
+    if proposal and "meeting_ir" in proposal:
+        preprocess = proposal["preprocess"]
+        ir = proposal["meeting_ir"]
+    else:
+        # Collect row errors even when another section failed validation.
+        try:
+            preprocess = _json_section(text, contract.PREPROCESS_DELIMITER, contract.WIKI_DELIMITER)
+            ir = _json_section(text, contract.MEETING_IR_DELIMITER)
+        except (ValueError, TypeError):
+            return proposal, error, diagnostic
+        if ids is not None:
+            contract.normalize_bound_evidence(ir, ids)
     if not isinstance(preprocess, dict) or preprocess.get("protocol_version") != contract.PROTOCOL_VERSION:
         return proposal, error, diagnostic
 
@@ -60,7 +68,6 @@ def inspect_output(text: str, *, source_text: str | None = None,
             contract.apply_transcript_replacements(source_text, preprocess["transcript_replacements"])
         except ValueError as exc:
             issues.append("PREPROCESS.transcript_replacements: " + str(exc))
-    ids = {row["evidence_id"] for row in evidence_catalog} if evidence_catalog is not None else None
     issues.extend(contract.validate_meeting_ir(ir, ids, evidence_catalog=evidence_catalog))
     if guidance_catalog is not None and isinstance(ir, dict):
         issues.extend(guidance.validate_person_updates(ir.get("person_updates"), guidance_catalog))
@@ -71,8 +78,7 @@ def inspect_output(text: str, *, source_text: str | None = None,
             "kind": "schema", "stage": "validate_candidate", "segment": "CANDIDATE",
             "message": reason, "issues": issues,
             "evidence_candidates": evidence_candidates(issues, evidence_catalog),
-            **({"normalizations": diagnostic["normalizations"]}
-               if diagnostic.get("normalizations") else {}),
+            **{k: diagnostic[k] for k in ("normalizations", "duplicate_evidence_count") if k in diagnostic},
         }
     return proposal, error, diagnostic
 

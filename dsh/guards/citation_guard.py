@@ -40,8 +40,7 @@ class CitationGuard:
         """read_raw 成功时记录已读 locator 及其可引用原件。"""
         if result.is_error or not result.content or result.content.startswith(("[ERROR", "ValueError:", "FileNotFoundError:", "PermissionError:")):
             return None
-        product = query_evidence.product_from_read(exec_ctx.name, result.content)
-        if product:
+        for product in query_evidence.products_from_read(exec_ctx.name, result.content):
             self.products[product["id"]] = product
         if exec_ctx.name == "read_raw":
             if query_evidence.current().limited and "[raw source=" not in result.content:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent knowledge editions. Only local inventory and draft preparation read the working library."""
+"""Independent knowledge editions. Only explicit editorial commands read the working library."""
 import argparse
 import hashlib
 import json
@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = "public-knowledge-v1"
 V2 = "public-knowledge-v2"
+LOCAL_SELECTION = "local-claim-selection-v1"
 LINKS = ("核心方法", "对比方法", "研究基础", "应用于")
 LIMIT = 32 * 1024 * 1024
 DOI = re.compile(r"10\.\d{4,9}/[-._;()/:A-Za-z0-9]+")
@@ -186,8 +187,26 @@ def load_edition(folder):
     return data
 
 
+def validate_export(data, *, bindings=None):
+    """Check new exports without changing how archived editions are verified."""
+    if isinstance(data, dict) and data.get("schema") == LOCAL_SELECTION:
+        raise ValueError("local claim selection requires claim-check / claim-build with the complete draft")
+    validate(data)
+    packed = unicodedata.normalize("NFKC", encode(data).decode())
+    require(not re.search(r"(?i)(?<![a-z0-9])(?:KU|K|S|P)-[a-f0-9]{24}(?![a-f0-9])", packed),
+            "internal product, source or parse identifier in public text")
+    require(not re.search(r"(?i)(?<![a-z0-9_.-])(?:raw|private|admin|temp|projects|inbox|academic|teaching|business|cross-domain)[/\\]"
+                          r"|(?<![a-z0-9])[a-z]:\\\\|\\\\(?:Users|home|var|tmp|Volumes)\\\\", packed),
+            "internal path in public text")
+    if bindings:
+        hashes = {b["binding"] for b in bindings.values()}
+        require(not hashes.intersection(re.findall(r"[a-f0-9]{64}", packed.lower())),
+                "private claim binding in public text")
+    return data
+
+
 def build(data, dest, reviewed):
-    require(digest(encode(validate(data))) == reviewed, "reviewed digest differs from selection")
+    require(digest(encode(validate_export(data))) == reviewed, "reviewed digest differs from selection")
     require(not dest.exists() and not dest.is_symlink(), "edition destination must be new")
     target = dest.resolve()
     require(not any(p.casefold() in {"raw", ".git", "paper-artifacts", "gallery", "wiki",
@@ -304,9 +323,18 @@ def first_page_ids(page, metadata):
 
 def inventory(root=ROOT, pages=None, *, pdf=False):
     """Local candidates only. Never infer a work ID from an unverified filename or merge versions."""
+    return _inventory(root, pages, pdf=pdf)
+
+
+def _inventory(root, pages, *, pdf, editorial=None):
     import yaml
-    from author_works import header, own_doi
-    from graph_lib import read_frontmatter
+    import query_evidence
+    import wiki_locator as wl
+    access = query_evidence.current()
+    require(access.workspace, "restricted: workspace not authorized")
+    require(not (access.limited and pdf), "restricted: PDF inventory requires local source access")
+    if not access.limited:
+        from author_works import header, own_doi
     if pdf:
         try:
             import pymupdf
@@ -324,12 +352,16 @@ def inventory(root=ROOT, pages=None, *, pdf=False):
         if path.is_symlink():
             errors.append(path.name)
             continue
-        head = read_frontmatter(path)
+        src = read_bytes(path)
+        markdown = src.decode("utf-8")
+        head = wl.wiki_metadata(markdown)
         if not isinstance(head, dict) or not head:
             errors.append(path.name)
             continue
         if head.get("type") != "paper-summary" or head.get("status") != "current":
             continue
+        if editorial is not None:
+            editorial[path.stem] = (digest(src), *_editorial_context(path.stem, markdown))
         def clean(value):
             s = str(value or "").strip()
             return "" if s.casefold() in {"unknown", "?", "未知", "待定", "待核", "n/a"} else s
@@ -363,6 +395,10 @@ def inventory(root=ROOT, pages=None, *, pdf=False):
                 rel = "academic/" + rel
             if not rel.startswith("academic/raw/") or ".." in Path(rel).parts:
                 flags.add("invalid_source")
+                continue
+            if access.limited:
+                # A permitted excerpt does not authorize a header, PDF or sidecar scan.
+                flags.add("wiki_only")
                 continue
             origin = root / rel
             if origin.resolve() != origin or not origin.is_file():
@@ -418,18 +454,38 @@ def inventory(root=ROOT, pages=None, *, pdf=False):
             "flags": dict(Counter(f for r in records for f in r["flags"])), "records": records}
 
 
+def _editorial_context(page, markdown):
+    """Private review copy only. Keep conditions intact or return a reading target."""
+    import wiki_locator as wl
+    sections, _ = wl.parse_wiki_text(markdown)
+    nav = wl.unique_section(sections, "navigation")
+    intro = ""
+    if nav and nav.level == 2:
+        intro = re.sub(r"\[\^[^\]\n]+\]", "", nav.text.partition("\n")[2]).strip()
+    body = wl.unique_section(sections, "content")
+    if not body or body.level != 2:
+        return intro, {"status": "ambiguous" if any(s.slug == "content" for s in sections) else "missing"}
+    if not any(line.strip() and not line.startswith("#") for line in body.text.splitlines()[1:]):
+        return intro, {"status": "empty"}
+    review = {"read_input": {"page": f"academic/wiki/papers/{page}.md", "section": body.slug}}
+    if len(body.text) <= 12000:
+        review.update(status="included", text=body.text)
+    else:
+        review.update(status="read_required", characters=len(body.text))
+    return intro, review
+
+
 def draft(pages, root=ROOT, *, pdf=False):
     """Make a private editorial starting point. No permission or version is inferred."""
     require(pages and len(pages) == len(set(pages)), "select distinct paper page names")
-    rows = {r["page"]: r for r in inventory(root, set(pages), pdf=pdf)["records"]}
+    editorial = {}
+    rows = {r["page"]: r for r in _inventory(root, set(pages), pdf=pdf, editorial=editorial)["records"]}
     require(set(rows) == set(pages), "expected current paper page names without paths or extensions")
     selection = dict(schema=SCHEMA, edition="", title="", rights="", works=[], entries=[])
     bindings = []
     for page in pages:
         row = rows[page]
-        src = read_bytes(root / "academic/wiki/papers" / (page + ".md"))
-        match = re.search(r"^##[ \t]+Navigation[ \t]*\r?\n(.*?)(?=^#{1,2}\s|\Z)", src.decode(), re.M | re.S)
-        intro = re.sub(r"\[\^[^\]\n]+\]", "", match[1]).strip() if match else ""
+        page_hash, intro, review = editorial[page]
         # Keep internal provenance and ambiguous identifiers out of the editable public fields.
         key = "W-" + digest(page.encode())[:16]
         def single(kind):
@@ -442,9 +498,91 @@ def draft(pages, root=ROOT, *, pdf=False):
         selection["works"].append(work)
         selection["entries"].append(dict(id=key, kind="paper", role="summary", title=row["title"],
                                          body=intro, topics=[], citations=[dict(work=key, location="文献级定位")]))
-        bindings.append({**row, "work": key, "page_sha256": digest(src)})
+        bindings.append({**row, "work": key, "page_sha256": page_hash, "content_review": review})
     return {"schema": "local-editorial-draft-v1", "reviewed": False, "bindings": bindings,
             "selection": selection}
+
+
+
+def claim_draft(selectors, root=ROOT):
+    """Local-only review envelope. No target prose enters the editable selection."""
+    import claim_attribution
+    import query_actions
+    import query_evidence
+    require(query_actions.scope_for() != "private", "private scope unavailable")
+    with query_evidence.boundary():
+        claims, products = claim_attribution.editorial_claims(root, selectors, query_actions.paper_section_version)
+    selection = dict(schema=LOCAL_SELECTION, edition="", title="", rights="", works=[], entries=[], questions=[], relations=[])
+    works = {}
+    bindings = {}
+    for selector in selectors:
+        claim = claims[selector]
+        entry = "E-" + digest(selector.encode())[:16]
+        citations = {}
+        for address in sorted(claim["papers"]):
+            page = address.partition("#")[0]
+            wid = "W-" + digest(Path(page).stem.encode())[:16]
+            bib = products[address]["bibliography"]
+            work = dict(id=wid, title=bib["title"], authors=bib["authors"], year=str(bib["date"])[:4],
+                        venue=bib.get("venue") or "", version="", doi=bib.get("doi") or "",
+                        arxiv=bib.get("arxiv_id") or bib.get("arxiv") or "")
+            require(works.setdefault(wid, work) == work, "inconsistent paper identity")
+            citations[wid] = dict(work=wid, location="文献级定位")
+        role = "summary" if claim["role"] == "reported" else claim["role"]
+        selection["entries"].append(dict(id=entry, kind="comparison" if role == "synthesis" else "statement",
+                                         role=role, title="", body="", topics=[], citations=list(citations.values())))
+        bindings[entry] = dict(selector=selector, **claim)
+    selection["works"] = list(works.values())
+    require(len(bindings) == len(selectors), "duplicate public entry identity")
+    return dict(schema="local-claim-draft-v1", bindings=bindings, selection=selection)
+
+
+def check_claims(draft, root=ROOT):
+    """Validate the editable selection against live claims before projecting ordinary v2."""
+    fields(draft, "schema bindings selection", "local claim draft")
+    bindings = draft["bindings"]
+    require(draft["schema"] == "local-claim-draft-v1" and isinstance(bindings, dict)
+            and bindings and all(isinstance(b, dict) and isinstance(b.get("selector"), str)
+                                 for b in bindings.values()), "invalid local claim bindings")
+    live = claim_draft([b["selector"] for b in bindings.values()], root)
+    require(encode(live["bindings"]) == encode(bindings), "claim bindings changed, review again")
+    expected = live["selection"]
+    selection = draft["selection"]
+    # Earlier local envelopes used the public schema name inside the draft.
+    require(isinstance(selection, dict) and selection.get("schema") in (LOCAL_SELECTION, V2),
+            "expected editable claim selection")
+    data = validate(dict(selection, schema=V2))
+    works = {w["id"]: w for w in expected["works"]}
+    entries = {e["id"]: e for e in expected["entries"]}
+    require(set(entries) == {e["id"] for e in data["entries"]} and
+            set(works) == {w["id"] for w in data["works"]}, "selection differs from bound entries or works")
+    for w in data["works"]:
+        for k, v in works[w["id"]].items():
+            if v:
+                require(w[k] == v, "bound bibliography changed: " + k)
+    projected = []
+    for entry in data["entries"]:
+        ref = entries[entry["id"]]
+        require(entry["role"] == ref["role"] and entry["kind"] == ref["kind"],
+                "claim role or kind changed")
+        require(sorted(c["work"] for c in entry["citations"]) == sorted(c["work"] for c in ref["citations"]),
+                "claim citations do not match its papers")
+        unit = bindings[entry["id"]]["unit"]
+        body = entry["body"]
+        if unit and unit["status"] == "draft":
+            body = "【草稿，尚待复核】" + body
+        if unit and unit["unresolved"]:
+            body += "（仍有未核实的条件，使用前请核对相应文献。）"
+        projected.append(dict(entry, body=body))
+    public = validate_export(dict(data, entries=projected), bindings=bindings)
+    review = digest(encode(dict(draft=draft, public=public)))
+    return public, review
+
+
+def build_claims(draft, dest, reviewed, root=ROOT):
+    public, current = check_claims(draft, root)
+    require(current == reviewed, "reviewed digest differs from claim draft")
+    return build(public, dest, digest(encode(public)))
 
 
 def preview_server(data, port):
@@ -499,10 +637,12 @@ def main():
     draft_cmd = sub.add_parser("draft", help="prepare explicitly selected local paper summaries for review")
     draft_cmd.add_argument("pages", nargs="+")
     draft_cmd.add_argument("--pdf", action="store_true")
-    for cmd in ("check", "build"):
+    sub.add_parser("claim-draft", help="local review of explicit target::key claims").add_argument(
+        "selectors", nargs="+")
+    for cmd in ("check", "build", "claim-check", "claim-build"):
         p = sub.add_parser(cmd)
         p.add_argument("selection", type=Path)
-        if cmd == "build":
+        if cmd in ("build", "claim-build"):
             p.add_argument("destination", type=Path)
             p.add_argument("--reviewed-sha256", required=True)
     for cmd in ("verify", "serve", "search", "ask", "concept", "read", "related", "compare"):
@@ -519,10 +659,18 @@ def main():
         return inventory(pdf=args.pdf)
     if args.action == "draft":
         return draft(args.pages, pdf=args.pdf)
+    if args.action == "claim-draft":
+        return claim_draft(args.selectors)
+    if args.action in ("claim-check", "claim-build"):
+        draft_data = decode(read_bytes(args.selection))
+        if args.action == "claim-check":
+            public, reviewed = check_claims(draft_data)
+            return dict(**describe(public), reviewed_sha256=reviewed, preview=public)
+        return build_claims(draft_data, args.destination, args.reviewed_sha256)
     if args.action in ("check", "build"):
-        data = validate(decode(read_bytes(args.selection)))
+        data = decode(read_bytes(args.selection))
         if args.action == "check":
-            return describe(data)
+            return describe(validate_export(data))
         return build(data, args.destination, args.reviewed_sha256)
     data = load_edition(args.directory)
     if args.action == "verify":

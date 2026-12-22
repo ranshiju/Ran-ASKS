@@ -150,6 +150,9 @@ def check_wiki_result(result: dict) -> dict:
     return result
 
 
+NON_EVIDENCE_SECTIONS = {"navigation", "sources", "来源", "导航", "references", "参考文献"}
+
+
 @scoped_query
 def read_wiki_data(page: str, section: str = "") -> dict:
     access = evidence.current()
@@ -162,58 +165,81 @@ def read_wiki_data(page: str, section: str = "") -> dict:
     target = wl.resolve_wiki_path(page)
     if target is not None:
         check_path_scope(target)
-    result, snapshot = wl.read_wiki_snapshot(page, section)
+    result, snapshot, sections = wl.read_wiki_selection(page, section)
     check_wiki_result(result)
-    if (not result["page"].startswith("academic/wiki/") or "/hubs/" in result["page"]
-            or result["section"] in {"navigation", "sources", "来源", "导航", "references", "参考文献"}
-            or not any(line.strip() and not line.startswith("#") for line in result["text"].splitlines()[1:])):
+    selected = wl.unique_section(sections, result["section"])
+    if not _eligible_wiki_section(result, selected):
         return result
-    meta = _wiki_metadata(snapshot)
+    identity = _wiki_identity(result, sections, selected, wl.wiki_metadata(snapshot))
+    if result["page"].startswith(("academic/wiki/comparisons/", "academic/wiki/reviews/")):
+        import claim_attribution
+        claim_attribution.attach(_REPO, result, read_wiki_data, snapshot=snapshot,
+                                 sections=sections, selected=selected)
+    if identity:
+        product, citations = identity
+        product["sources"] = access.references(_REPO, citations, document_only=product["attribution"] == "document_only")
+        result["product_citation"] = product
+    return result
+
+
+def _eligible_wiki_section(result, selected):
+    return (selected is not None and result["page"].startswith("academic/wiki/")
+            and "/hubs/" not in result["page"] and result["section"] not in NON_EVIDENCE_SECTIONS
+            and any(line.strip() and not line.startswith("#") for line in result["text"].splitlines()[1:]))
+
+
+def paper_section_version(page, sections, selected, meta):
+    """Compare an already located paper without resolving or checking its originals."""
+    result = wl.section_result(page, selected)
+    if _eligible_wiki_section(result, selected):
+        identity = _wiki_identity(result, sections, selected, meta)
+        if identity:
+            return identity[0]
+    return None
+
+
+def _wiki_identity(result, sections, selected, meta):
     citations = result["raw_citations"]
     if citations:
         attribution = "section_footnotes"
     else:
         # A legacy summary can identify its paper without identifying any original passage.
-        source = _summary_source(result, meta)
+        content = wl.unique_section(sections, "content")
+        if not content or not (content.start_line <= selected.start_line <= selected.end_line <= content.end_line):
+            return None
+        if any(parent.slug in NON_EVIDENCE_SECTIONS or parent.slug == "研究方向定位" for parent in sections
+               if content.start_line < parent.start_line <= selected.start_line <= parent.end_line):
+            return None
+        source = _summary_source(result["page"], meta, content)
         if not source:
-            return result
+            return None
         citations = [source]
         attribution = "document_only"
     bibliography = {k: meta[k] for k in ("title", "authors", "date", "venue", "doi", "arxiv_id", "arxiv", "status")
                     if k in meta}
     bibliography = json.loads(json.dumps(bibliography, default=str))
-    result["product_citation"] = evidence.receipt("wiki", result["page"] + "#" + result["section"],
-        evidence.digest([result, bibliography] if result["raw_citations"] else [result, bibliography, citations]),
-        bibliography=bibliography, attribution=attribution,
-        sources=access.references(_REPO, citations, document_only=attribution == "document_only"))
-    return result
+    version = evidence.digest([result, bibliography] if result["raw_citations"] else [result, bibliography, citations])
+    return evidence.receipt("wiki", result["page"] + "#" + result["section"], version,
+                            bibliography=bibliography, attribution=attribution), citations
 
 
-def _wiki_metadata(text):
-    front = re.match(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", text, re.S)
-    if front:
-        try:
-            metadata = yaml.load(front.group(1), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
-            if isinstance(metadata, dict):
-                return metadata
-        except yaml.YAMLError:
-            pass
-    return {}
-
-
-def _summary_source(result, meta):
+def _summary_source(page, meta, content):
     sources = meta.get("sources")
     authors = meta.get("authors")
-    if (not result["page"].startswith("academic/wiki/papers/") or result["section"] != "content"
+    if (not page.startswith("academic/wiki/papers/") or content.level != 2
             or meta.get("type") != "paper-summary" or meta.get("status") != "current"
             or not isinstance(meta.get("title"), str) or not meta["title"].strip()
             or not isinstance(authors, list) or not authors
             or not all(isinstance(name, str) and name.strip() for name in authors)
             or not re.fullmatch(r"(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-\d{2})?)?", str(meta.get("date")))
             or not isinstance(sources, list) or len(sources) != 1 or not isinstance(sources[0], str)
-            or wl.FOOTNOTE_REF_RE.search(result["text"])):
+            or "[^" in content.text):
         return None
     path = sources[0].partition("#")[0]
+    # Older paper metadata uses a domain-relative path. Only the canonical
+    # academic key can be looked up in the host's permission manifest.
+    if path.startswith("raw/"):
+        path = "academic/" + path
     if (path.startswith("academic/raw/") and path.endswith((".md", ".pdf"))
             and ".." not in Path(path).parts and Path(path).as_posix() == path and "\\" not in path):
         return path
@@ -459,9 +485,9 @@ def _reading_section(page, text, *terms):
     if (page.startswith("academic/wiki/papers/") and
             (section is None or section.slug in {"navigation", "研究方向定位", "导航"})):
         sections, _ = wl.parse_wiki_text(text)
-        content = next((s for s in sections if s.level == 2 and s.slug == "content"), None)
-        if content and (content.raw_citations or _summary_source(
-                {"page": page, "section": content.slug, "text": content.text}, _wiki_metadata(text))):
+        content = wl.unique_section(sections, "content")
+        if content and content.level == 2 and (content.raw_citations or _summary_source(
+                page, wl.wiki_metadata(text), content)):
             return content
     return section
 
@@ -579,7 +605,7 @@ def _wiki_recall_data(conn, query: str, domain: str, limit: int,
                 "status": "unknown", "aliases": [], "navigation": "", "profile": "",
             })
             item["_scan_text"] = text
-            metadata = _wiki_metadata(text)
+            metadata = wl.wiki_metadata(text)
             if not graph_registered and isinstance(metadata.get("title"), str) and metadata["title"].strip():
                 item["title"] = metadata["title"].strip()
             item["page_status"] = metadata.get("status") if isinstance(metadata.get("status"), str) else "unknown"
@@ -1176,6 +1202,9 @@ def knowledge_read(unit_id: str) -> tuple[str, int]:
             record.get("snapshot_sha256") or evidence.digest(record), title=record.get("title"),
             revision=record.get("revision"), status=record.get("status"), role=record.get("content_role"),
             sources=access.references(_REPO, refs, result["evidence_issues"]))
+    if record.get("origin_kind") == "synthesis" and "product_citation" in result:
+        import claim_attribution
+        claim_attribution.attach(_REPO, result, read_wiki_data, record=record)
     result["next"] = "Cite the read interpretation within scope. Use read_raw for original verification when permitted."
     text = json.dumps(result, ensure_ascii=False)
     return text, _tok(text)

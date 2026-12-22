@@ -321,7 +321,7 @@ def _product_catalog(session):
     """Collect only receipts issued by successful reads, never candidate text."""
     return {c["id"]: c for r in session.retained_results
             if r.get("ok") is True and not r.get("error")
-            and (c := evidence.product_from_read(r.get("action"), r.get("text")))}
+            for c in evidence.products_from_read(r.get("action"), r.get("text"))}
 
 
 def _citation_catalog(session):
@@ -938,6 +938,8 @@ def _build_api_prompt(session: QuerySession, last_results: list, round_num: int,
                          "每项陈述选择实际支持的片段并复用其范围；需要更细地址先按原工具定位，不在正文另估行号。"
                          "编号只表示该片段已读，不认证支持关系；原Raw地址仍可引用。")
     products = _product_catalog(session)
+    if any(c["kind"] == "claim" for c in products.values()):
+        parts.append("claim_attribution 只覆盖列出的陈述。按 items 中的 id 引用对应 span。reported 为导读所述，synthesis 和 interpretation 属于整理者判断。needs_review 待复核，整篇回执不能替代其分项依据。")
     if products:
         parts.append("可引用的已读产物编号 " + ", ".join(products) + "。引用写[[K-编号]]，JSON的citations列相同编号。保留书目与位置，注明据整理内容。document_only 只标识导读对应的文献，不提供原文段落。")
     parts.append("作答依据：按每项主张选择已读正文。产物能充分支持解释、比较和写作时可引用product_citation.id。逐字引述、精确复核及冲突裁决须按权限核对原文。未分发、禁止访问、文件缺失和版本异常分别说明，缺口仅限定受影响的结论，不能据此声称原文没有。已读产物和available不算已核原文。KU是可修订解释，导航标题只用于定位。由公式得到的条件和算例标明本次推导，保留原文的典型、可能及适用范围。未读材料不归属给已读来源。" + citation_rule)

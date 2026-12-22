@@ -416,6 +416,50 @@ def _wiki_task(row: dict) -> str:
     return f"{owner}：{row['text']}"
 
 
+# Only explicit meeting markers are citations. Preserve code, links and ordinary prose.
+_BODY_CITATION = re.compile(
+    r"(?P<literal>`+[^`\n]*`+|!?\[[^\]\n]*\]\([^\n)]*\)|\[\[[^\n]*?\]\])"
+    r"|(?<![\\!])\[(?P<single>\^meeting-[^]\n]*|s\d{4}(?:[-–]s\d{4})?)\]"
+    r"|（(?P<group>s\d{4}(?:[-–]s\d{4})?(?:[、,，] *s\d{4}(?:[-–]s\d{4})?)*)）"
+)
+
+
+def _bind_body_citations(body: str, lines: dict[str, int]) -> tuple[str, dict[str, str]]:
+    """Bind body-only references and previously rendered footnotes on every projection."""
+    refs = {}
+
+    def bind(value):
+        first, sep, last = value.removeprefix("^meeting-").replace("–", "-").partition("-")
+        if first not in lines or (sep and (last not in lines or lines[last] < lines[first])):
+            raise ValueError(f"invalid or unbound meeting citation: {value[:60]}")
+        key = first + ("-" + last if last else "")
+        refs[key] = f"L{lines[first]}" + (f"-L{lines[last]}" if last else "")
+        return f"[^meeting-{key}]"
+
+    def render(match):
+        if match["literal"]:
+            return match[0]
+        if match["group"]:
+            return "".join(bind(key) for key in re.split(r"[、,，] *", match["group"]))
+        return bind(match["single"])
+
+    result = []
+    fence = ""
+    for line in body.splitlines(keepends=True):
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if marker or fence:
+            if not fence:
+                fence = marker[1]
+            elif marker and marker[1].startswith(fence) and not line[marker.end():].strip():
+                fence = ""
+            result.append(line)
+            continue
+        if re.match(r"^\s*\[\^meeting-[^]]+\]:", line):
+            raise ValueError("meeting footnote definitions are generated from the evidence catalog")
+        result.append(_BODY_CITATION.sub(render, line))
+    return "".join(result), refs
+
+
 def compile_meeting_navigation(markdown: str, meeting_ir: dict, *,
                                raw_source: str, date: str,
                                catalog: list[dict]) -> str:
@@ -461,21 +505,20 @@ def compile_meeting_navigation(markdown: str, meeting_ir: dict, *,
              f"{row['person_label']}·{sgp.KIND_LABELS[row['kind']]}：{row['text']}"
          )),
     ]
-    used_evidence = []
+    lines = {row["evidence_id"]: row["line"] for row in catalog}
+    body, citations = _bind_body_citations(body, lines)
     for heading, rows, render in structured:
         if not rows:
             continue
         sections.extend(["", f"#### {heading}"])
         for row in rows:
             sections.append(f"- {render(row)}{_evidence_refs(row)}")
-            used_evidence.extend(row["evidence_ids"])
-    by_id = {row["evidence_id"]: row for row in catalog}
-    if used_evidence:
+            for key in row["evidence_ids"]:
+                citations[key] = f"L{lines[key]}"
+    if citations:
         sections.append("")
-        for evidence_id in dict.fromkeys(used_evidence):
-            sections.append(
-                f"[^meeting-{evidence_id}]: {raw_source}#L{by_id[evidence_id]['line']}"
-            )
+        for key, locator in citations.items():
+            sections.append(f"[^meeting-{key}]: {raw_source}#{locator}")
     sections.append("<!-- meeting-navigation:end -->")
     body = body.rstrip() + "\n\n" + "\n".join(sections) + "\n"
     header = yaml.safe_dump(frontmatter, allow_unicode=True, sort_keys=False).rstrip("\n")
@@ -755,8 +798,13 @@ def _compiler_diagnostic_summary(diagnostic: dict) -> dict:
         )
     if truncated:
         summary["truncated"] = True
-    if "MEETING_IR.exact_closing_marker" in diagnostic.get("normalizations", []):
-        summary["normalizations"] = ["MEETING_IR.exact_closing_marker"]
+    known = ("MEETING_IR.exact_closing_marker", "MEETING_IR.duplicate_evidence_ids")
+    for name in known:
+        if name in diagnostic.get("normalizations", []):
+            summary.setdefault("normalizations", []).append(name)
+    count = diagnostic.get("duplicate_evidence_count")
+    if type(count) is int and count > 0:
+        summary["duplicate_evidence_count"] = count
     return summary
 
 

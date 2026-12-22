@@ -7,6 +7,27 @@ manifests and checksums.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-22
+
+### Version decision / 版本判断
+
+- MINOR: Add claim-level attribution, impact checks and selective knowledge package editing while keeping existing query, intake and package reading commands compatible.
+- MINOR（中文）：新增分项溯源、导读修订影响检查与知识包逐条选编，兼容已有查询、摄入和知识包阅读命令。
+
+### Highlights
+
+- Trace individual claims in comparisons, reviews and synthesized knowledge units to the sections and versions of paper guides they cite. After editing a guide, find the registered claims that need review.
+- Follow references from a guide to the paper even without the original file. Academic queries check access for each source and identify which passages were actually verified.
+- Select individual claims for a knowledge package. Review the public text and its references before building. Keep local review materials private and check redistribution rights separately.
+- Track who hands off each meeting action and which evidence supports it. Resumed inbox reports keep both the initial observation and the latest check.
+
+### 主要更新
+
+- 比较页、综述和综合知识单元可逐项标明所引论文导读的小节与版本。导读修订后，可反查已登记且需要复核的陈述。
+- 没有原件时，仍可从导读追溯到文献。学术查询逐篇判断原件访问权限，只将实际核读的段落标为已核验。
+- 可从跨文档产物中逐条选编知识包，构建前核对公开文字与依据。审阅材料留在本地，传播权利仍需单独确认。
+- 会议纪要按人员记录行动交接及其依据。收件箱续跑报告同时保留首次观察和最近一次复查结果。
+
 ## [0.34.1] - 2026-12-21
 
 ### Version decision / 版本判断
@@ -1088,5 +1109,7 @@ manifests and checksums.
 
 [0.34.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.34.0
 
-[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.34.1...HEAD
 [0.34.1]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.34.1
+
+[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.35.0

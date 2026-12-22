@@ -134,6 +134,10 @@ python3 .scripts/long_document_plan.py <仓库内 Markdown/TXT 路径>
 
 会议来源只有在二进制 SHA-256 与受管 Raw 源实体精确一致时才直接判为 `duplicate_found`。日期、标题、参会人或既有目录只能帮助定位相关会议，不能证明来源重复；同日多场会议和同一会议的分段文件只要字节不同，就继续完成编译、校验与落位，结果不得依赖 inbox 文件名排序。
 
+**正文证据与角色。** 正文直接写清结论、适用条件和分歧。关键判断后可用 `[s0001]` 或 `[s0001–s0003]` 引用本次会议证据，使用目录中实际存在的编号。投影时正文和导航共用脚注定义，程序从目录取行号，重新投影时恢复已有正文引用。不要手写 `meeting-` 脚注定义。缺失编号或倒序范围须回查来源。共同执行时逐人保留共同动作。交接时分别写交出人和接收人的行动与前置条件。单独阅读每条关系引用时应能解释两端怎样相连，证据不足则保留独立议题及待核说明。
+
+**编译归一。** 当前协议的单条 `evidence_ids` 输入最多 16 项。仅在本次证据目录齐备且各项都已绑定时，按出现顺序合并完全相同的重复编号，诊断记录 `duplicate_evidence_count`。未绑定、超限或格式错误仍须修订。保留来源、角色及全部记录的完整校验。受管修订文件直接经过严格校验。
+
 **领域契约（shared）**：`MEETING_DOMAINS` 统一决定目录、类型、默认状态和日志/索引。academic 为 `conferences / conference-summary / current`，admin 为 `meetings / meeting-summary / draft`，business 为 `conferences / meeting-summary / draft`。API prompt 与 Agent 模板消费同一配置；新编译产物的 type/status 由程序绑定，validator 仍核对目标域及其合法状态。显式 subproject 与已有路径冲突在模型调用前拒绝，未知域不得静默落到 academic。
 
 若 sources 是 `.txt` 会议纪要（`conferences/`、`discussions/` 或会议目录，`source_type: speech-recognition`），执行以下闭环：
@@ -195,6 +199,8 @@ python3 .scripts/long_document_plan.py <仓库内 Markdown/TXT 路径>
 产出:必要的概念/作者/对比页、index 与 graph.db 导航边；仅在有清晰稳定 Scope 时维护 Topic Hub。
 
 **Source Wiki / Synthesis Wiki（逻辑角色）**：papers、会议和单文档摘要是 source-local 页面，回答“该来源说了什么”；reviews、comparisons、concepts 等跨来源页面是 synthesis 页面，回答“知识库如何综合理解”。两者不另建物理数据库，也不复制 Graph 关系。`graph_metrics.py consolidation --json` 只根据多来源复用与 Hub 累积产生 `PROMOTE_CONCEPT`、`PROMOTE_PROPOSITION`、`CREATE_REVIEW` 候选，必须由 Agent 审核后另行创建或更新。
+
+已修订或移除曾被引用的学术导读时，可在事务完成后用 `wg.py knowledge attribution-impact <原导读路径>` [定位待复核陈述](engineering/knowledge-units.md#paper-impact)。批量变更合并检查。只按显式依赖提示，语义复核与后续修订独立处理，不阻塞摄入。
 
 3.5 **语义原型路由 + 拒绝判断（v5,2026-07-27）**：判断本篇文档的信息行为，选 Schema 包（见 `cross-domain/SCHEMA.md` 语义原型段）
    - **多标签**：一篇文档可同时命中多个原型（会议纪要=事件+规范+任务）
@@ -442,7 +448,7 @@ Ingest 时，除来源摘要页外，还应触发的级联页面。
 
 ### academic 论文摄入
 
-论文正文应当能独立解释核心主张。将研究对象、关键做法、适用条件与对应结果写在一起，保留作者归属，区分原文结果、他人工作与本库综合。性能比较须交代指标、基准与实验设置，复杂度须说明固定量、单步或总成本。保留精确脚注供获准复核。锁定书目中已核定的 DOI 与 arXiv 编号由程序回填到 Wiki，版本后缀随原记录保留。没有标识时不猜测。旧导读的文献级归属只供查询，新增摄入仍须通过正文脚注检查。
+论文正文应当能独立解释核心主张。将研究对象、关键做法、适用条件与对应结果写在一起，保留作者归属，区分原文结果、他人工作与本库综合。性能比较须交代指标、基准与实验设置，复杂度须说明固定量、单步或总成本。撰写时从单独阅读本节的角度检查关键符号与前提，必要时指向本页已有解释。对有助读者找回结果、且在该版本核过的定理号、公式号、章节和图表编号，随主张保留。保留精确脚注供获准复核。无需增加固定栏目或独立审阅轮次。锁定书目中已核定的 DOI 与 arXiv 编号由程序回填到 Wiki，版本后缀随原记录保留。没有标识时不猜测。旧导读的文献级归属只供查询，新增摄入仍须通过正文脚注检查。
 
 一篇论文摄入时，除 `paper-summary` 页面外，还应触发：
 

@@ -458,3 +458,48 @@ API 与 DSH 透传同一参数，不改变两种控制循环。`hybrid_recall` �
 执行 `test_knowledge_units.py`，并按工程影响卡运行来源、Frontier、查询、入口回归及工程图校验。
 自动产物在少量真实使用中曾出现实质语义错误，不能以结构通过证明质量无损。
 真实来源与使用评估保持本地；公开回归验证确定性机制，不构成大语料科学质量基准。
+
+<a id="claim-maintenance"></a>
+## 维护跨文档陈述的归属
+
+反复使用且需要独立追踪的比较才登记。目标为现行 `academic/wiki/comparisons/*.md`、`academic/wiki/reviews/*.md` 或有依据的综合型 Statement ID。Agent 先读目标及相应的 `academic/wiki/papers/*.md` 小节，确认作者、条件、推论归属和未决问题。只登记实际支持的范围。沿用 [查询契约](unified-retrieval.md#claim-attribution)。不通过页首书目、作者相似或顺序自动匹配。
+
+补丁为一个 JSON 对象。键为稳定的短标识，使用小写字母开头和小写字母、数字、连字符。每项提供目标正文内唯一的单行原片段、角色以及已阅读的导读小节地址和当时的 `product_citation.id`。下例需换成实际读取值。
+
+```json
+{
+  "objective": {
+    "excerpt": "两种损失的优化目标不同。",
+    "role": "synthesis",
+    "papers": {
+      "academic/wiki/papers/a.md#method": "K-<第一项已读编号>",
+      "academic/wiki/papers/b.md#method": "K-<第二项已读编号>"
+    }
+  }
+}
+```
+
+```bash
+python3 .scripts/wg.py knowledge attribution-check "$target"
+python3 .scripts/wg.py knowledge attribution-plan "$target" < patch.json
+python3 .scripts/wg.py knowledge attribution-apply "$target" --reviewed-sha256 "$digest" < patch.json
+```
+
+- 检查覆盖整个指定目标，Wiki 行号相对完整文件。预览只列本次登记和删除，核对预览后使用 `result.reviewed_sha256` 提交同一补丁。键值为 `null` 删除该项，省略的键保持原样。程序按目标加锁，重新检查原归属、目标快照、更新项和导读编号，原子替换 `academic/knowledge/attributions/` 下该目标的 JSON。它只记录定位摘要、区间、角色和版本引用。正文、历史、图和索引不变。撤销时显式删除或按旧依据重新审阅登记。单目标最多 100 项、32 个导读小节，避免自动扩大阅读范围。
+- 目标整行或所在标题变动、定位歧义、共享条件改变、登记导读小节或题录改变时，复核受影响的陈述。同一行的其他改动也会触发保守复核。核对差异后可保留原判断并更新归属、缩小范围、修订知识或保留待核。不得仅为消除提示刷新编号。
+- 这条路径跟踪显式导读依赖。它不把导读认定为 KU 证据中的特定原件，不监视所有新论文或代替 Source 级维护。修改 Wiki 或 KU 正文、证据关系及其评估仍走原摄入或 KU 事务，缺必需旧依据时保留待核。不得将本地元数据直接当作公开分发内容。
+
+按用途分发已审阅的陈述时，可由编者[另写公开条目并核对版本](../PUBLIC_KNOWLEDGE.md#claim-edition)。原页、KU 当前表述、内部归属与开放问题留在编版工作区。
+
+<a id="paper-impact"></a>
+## 从修订导读定位受影响的陈述
+
+已知一篇或多篇论文导读修改、移走或更名时，用原工作区路径发起一次检查。始终传入整页路径，程序只比较实际被引用的小节。可重复 `--paper` 合并检查多篇。
+
+```bash
+python3 .scripts/wg.py knowledge attribution-impact academic/wiki/papers/a.md --paper academic/wiki/papers/b.md
+```
+
+1. 在允许学术工作区产物的环境中，程序遍历已登记的归属 JSON，每个命中页面只解析一次。无需另建索引，不打开目标 Wiki、KU、原件或未点名的其他导读。普通读取和摄入不会触发全体归属文件扫描。
+2. `items` 按目标和陈述标识去重。`unchanged` 仅表示所查导读版本相符。`needs_review` 的原因包括导读小节变更和定位失效。命中多篇的同一陈述一次列全本次变化。登记文件损坏时返回 `partial` 和 `complete=false`，保留有效结果并列出错误。零命中只说明在成功检查的登记中未找到直接引用。
+3. 按 `review_targets` 逐个运行 `wg.py knowledge attribution-check <目标>` 核对目标正文和全部依赖。再读相应导读和产物，判断是否需要修订、限定范围或保留待核。反查不授予引用，不刷新版本，不自动重写。路径更名需要明确核对新位置后再登记。授权变化以及未登记的新论文不在该检查范围内。

@@ -112,6 +112,8 @@
 
 ### 1.1c `.scripts/ingest_meeting.py`
 
+- **会议正文引用与交接（shared）**　编者在正文中使用 `[s0001]` 和 `[s0001–s0003]` 标记证据。编译及受管修订从原目录绑定正文与导航脚注。正文自足，逐项复核两端关系与每位执行者的行动。v3 编译阶段仅对长度合规且全数绑定的单条列表保序去除相同编号，记录数量并复用严格 validator。
+
 - **会议域贯通（shared）**：`MEETING_DOMAINS/meeting_domain` 统一生成、校验与收尾的类型、默认状态、目录和日志/索引。academic=`conferences / conference-summary / current`，admin=`meetings / meeting-summary / draft`，business=`conferences / meeting-summary / draft`；API prompt 与 Agent 模板共用配置，程序绑定新编译 type/status。validator 核对域与合法状态；未知域或 subproject 与旧路径冲突在模型前拒绝，旧学术事务无域信息时才默认 academic。Graph 主体归一识别两种会议类型，非会议页仍拒绝“本会议”。
 - **结构化任务条件（shared）**：decisions/tasks/person_updates 与正文采用同一讨论结束状态，逐项检查后续澄清、撤回、替代及适用条件；不只引用开头摘要，无法消解时明确待确认，较晚助手评论不自动优先于直接陈述。已有学生投影只接受目录 student_key；图人物存在不代表已建学生档案。议题关系需要直接支持两端联系的证据，共现或共享术语不足以认定。此指导进入 API 完整编译/记录修订与 Agent 的共享记录契约，不新增程序语义判真门。
 - **质量回执与术语来源**：completed 输出保留当前及历史质量告警；统一维护发布以 canonical state 同步质量，不将旧输出遗漏当作零告警。会议概念不为双语格式猜测英文全称，topics/reports/relations 的新增大写缩写须在各自引用的原文中出现；Agent/API 与受管会议修复共用校验，不增加模型调用。
@@ -219,6 +221,8 @@ python3 .scripts/ingest_document.py --file inbox/<file> --subproject admin
 - **PPTX**：`pptx_document.prepare(render=False)`提取原生页序/表格/独立备注；`pptx_intake`提供源绑定的逐页native/visual判别与少量模板候选契约。Agent完成纯文字任务，API仅在自身adapter调用一次文本规划；主要信息在图片或复杂图形时才调用独立视觉API，目标是主题/图意导航。全native无需渲染；选中页缺授权/配置或失败交接纯文字`pptx_api_action`，不看宿主页图、不切换语义后端。新source-v3保存真实判别及选页回执，旧全页回执保留兼容；finalize重验原件/companion/sidecar及计划哈希。来源校验完成后独立调用模板提取、分类候选和原子收藏，失败只警告；同一计划提供与既有库比较的用途、新增价值和明确profile。Wiki ID仍使用来源文件名；细则见INGEST、SLIDE_LIBRARY。
 
 ### 1.1a `.scripts/ingest_inbox.py`（统一摄入入口）
+
+- **整箱续跑（shared）**　有原整箱快照时复查目录。首次剩余保留在 `initial_inbox_remaining`，当前观察和时间见 `inbox_remaining`、`inbox_remaining_checked_at`。历史 `--reconcile-maintenance-report` 仅显式附加 `--check-remaining` 时进行只读复查。
 
 - **逐项分域**　`inbox_plan.classify_source` 与 `document_route` 同时服务计划和执行。Agent/API 使用按完整相对路径确定的域。新文档优先采用 `--subproject-for inbox/路径 域`，其次是显式 `--subproject`，最后看强信号。冲突或未知时保留该项待判，已有事务按原域恢复。分类续跑保留逐项参数，论文固定 academic。分类明细在 `classification_decisions` 记录域及依据。会议材料预览会排除文件名中日期或场次冲突的候选。
 
@@ -525,7 +529,7 @@ python3 .scripts/inbox_finalize.py --paper-id <id> --raw-dir <最终raw目录> -
 
 ### 2.1c 代码驱动论文摄入：`.scripts/ingest_paper.py`
 
-- 共享论文契约在正文保留主张成立的必要条件、评价基准和计算范围。`apply_bibliographic_frontmatter` 从已锁定的 clean/corrected 书目回填可选 DOI 与 arXiv 版本，`step_validate_wiki` 对照锁定值。旧导读可在查询时仅标记文献归属，摄入与修订仍使用原有脚注和预检。
+- 共享论文契约在正文保留主张成立的必要条件、评价基准和计算范围。`apply_bibliographic_frontmatter` 从已锁定的 clean/corrected 书目回填可选 DOI 与 arXiv 版本，`step_validate_wiki` 对照锁定值。正文在已有撰写环节补足独立读懂小节所需的关键前提，保留已核对且有用的文献内编号。旧导读可在查询时仅标记文献归属，摄入与修订仍使用原有脚注和预检。
 
 - **何时调用**：inbox 学术论文 PDF 的首选受管入口，Agent 不手动拆步或全程监控。归档 Raw 整篇编译用 `re_ingest.py`；此处 `--raw` 仅兼容转交，局部 Wiki 修改走 ingest update。非学术 PDF 不用此入口。
 
@@ -1115,9 +1119,15 @@ python3 .scripts/graph_metrics.py tight_clusters
 
 ### 4.2 `.scripts/query_actions.py`
 
+单来源旧论文导读的无脚注 Content 和可唯一定位的正文小节可标记 `document_only`。按实际所读小节登记证据，不借用相邻脚注。归属不明时回读父章确认可用范围。
+
 对已获准的 Source-first 原件，`query_evidence` 在现有行范围和文本摘要之外校验原件与解析载体绑定。普通查询与知识整理只在本地 o200k_base 词表通过摘要校验时初始化分词器。受限和 private 查询只复用已加载的编码器，不探测磁盘缓存。没有可用词表时按词、数字和字符估算预算。交付操作见[接收与撤权](../PUBLIC_KNOWLEDGE.md#接收核对和撤回原件)。
 
 共享 `.scripts/query_evidence.py` 处理受信任的 `ASKS_QUERY_ACCESS` 配置、逐来源的许可与版本核对，以及成功阅读后的产物引用。沿用 hybrid-recall、ku-search、ku-read、read-section、read-raw。API 和 DSH 分列已读产物和原文。部署、状态与边界见[联合检索](unified-retrieval.md#conditional-access)，回归运行 `python3 .scripts/test_query_evidence.py`。
+
+跨文档归属由共享 `.scripts/claim_attribution.py` 按目标检查。沿用现有读取入口取得[分项引用](unified-retrieval.md#claim-attribution)。已阅读的比较、综述或综合 KU 可由宿主显式调用 `wg.py knowledge attribution-check|attribution-plan|attribution-apply` [局部维护](knowledge-units.md#claim-maintenance)。程序按版本检查并保留待复核项，Agent 判断语义。运行 `python3 .scripts/test_claim_attribution.py` 验证。
+
+已知变更的学术导读时，用 `wg.py knowledge attribution-impact <导读路径> [--paper <另一导读路径>]` [从导读反查](knowledge-units.md#paper-impact)。只读登记文件及命中导读，不读 Raw、比较页或 KU。结果用于安排复核，不提供引用。
 
 - **正文搜索空结果（shared）**：`source_search`最终无候选时返回`next=null`（无直接阅读目标，非任务结束），仅空结果附顶层`limitations`说明无可用词项、索引不可用、校验问题或有效索引上的词面未命中；`query/search_scope/index_available/issues`和原异常保持。hybrid所有出口按最终候选统一，空时另外指向`vector_channel`覆盖/失败诊断，有有效词汇或向量候选则维持原`read_raw`输出且不遗留空说明。空检索不证明内容不存在；不自动改词、重试、扩范围、切目录、建库、读Raw或登记证据，后续由Agent/API控制循环按任务选择。CLI/DSH共用返回。
 
@@ -1207,7 +1217,9 @@ python3 .scripts/graph_metrics.py tight_clusters
 
 ### 独立线上知识系统 `.scripts/public_knowledge.py`
 
-`python3 .scripts/route.py --capability public-knowledge` 加载[编版与阅读约定](../PUBLIC_KNOWLEDGE.md)。`python3 .scripts/wg.py public-knowledge inventory` 输出仅限本地的书目候选。按选编清单通过 check 和 build 生成独立版本，verify 校验后用 search、read、related、compare 查阅。本地 inventory 和 draft 可用 --pdf 补查首页标识。第二版 ask 对选编问题返回带出处的回答，其他问法只提示线索或缺口。concept 查方法关联。独立阅读只用包内条目与文献依据。无原文时保持核验边界。完整库查询与代码发布流程均保持原样。
+`python3 .scripts/route.py --capability public-knowledge` 加载[编版与阅读约定](../PUBLIC_KNOWLEDGE.md)。`python3 .scripts/wg.py public-knowledge inventory` 输出仅限本地的书目候选。按选编清单通过 check 和 build 生成独立版本，verify 校验后用 search、read、related、compare 查阅。默认本地 inventory 和 draft 可用 --pdf 补查首页标识。受限环境要求工作区产物授权，仅提取 Wiki 信息。draft 将正文审阅材料留在本地 bindings，selection 供编辑者独立核对和改写。第二版 ask 对选编问题返回带出处的回答，其他问法只提示线索或缺口。concept 查方法关联。独立阅读只用包内条目与文献依据。无原文时保持核验边界。完整库查询与代码发布流程均保持原样。
+
+选取已有分项归属时，`wg.py public-knowledge claim-draft|claim-check|claim-build` 复用[编版契约](../PUBLIC_KNOWLEDGE.md#claim-edition)。草稿和映射只留本地，编者撰写公开表述。保留分项草稿的内层本地标记，向 claim-check 和 claim-build 传完整草稿。校验、构建均核对已选依据，输出保持 v2。回归见 `test_claim_attribution.py` 和 `test_public_knowledge.py`。
 
 ### 项目准备 `.scripts/project_prep.py`
 

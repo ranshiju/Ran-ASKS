@@ -1625,7 +1625,50 @@ def test_structured_handoff_survives_wiki_budget_and_legacy_migration():
             shutil.rmtree(work)
 
 
+def test_body_citations_and_bound_duplicate_evidence():
+    catalog = meeting.build_evidence_catalog("任老师讨论知事库。\n第二行。\n\n第四行。")
+    draft = _proposal()
+    kwargs = dict(date="2026-09-03", raw_source="academic/raw/test.txt", catalog=catalog)
+    body = draft["wiki_markdown"] + (
+        "第一项[s0002]（s0001、s0002–s0004）。\n"
+        "文本 [s0002](link) 和 \x60[s9999]（s9999）\x60。\n~~~\n[s9999]\n~~~\n"
+    )
+    ir = draft["meeting_ir"]
+    wiki = meeting.compile_meeting_navigation(body, ir, **kwargs)
+    assert "第一项[^meeting-s0002][^meeting-s0001][^meeting-s0002-s0004]" in wiki
+    assert "[^meeting-s0002-s0004]: academic/raw/test.txt#L2-L4" in wiki
+    assert "[^meeting-s0002]: academic/raw/test.txt#L2\n" in wiki
+    assert wiki.count("[^meeting-s0001]:") == 1 and "[s0002](link)" in wiki
+    assert meeting.compile_meeting_navigation(wiki, ir, **kwargs) == wiki
+    for invalid in ("[s0003]", "[s0004-s0002]", "[^meeting-s0022]", "[^meeting-other]",
+                    "[^meeting-s0001]: academic/raw/other.txt#L1"):
+        try:
+            meeting.compile_meeting_navigation(body + invalid, ir, **kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(invalid)
+    ids = ["s0002", "s0001", "s0002"]
+    ir["tasks"][0]["evidence_ids"] = ids
+    def inspect():
+        text = _output().split("<<<MEETING_IR>>>")[0] + "<<<MEETING_IR>>>\n" + json.dumps(ir)
+        assert meeting.parse_proposal_detailed(text)[0] is None
+        return meeting.inspect_meeting_output(text, evidence_catalog=catalog)
+    proposal, err, diagnostic = inspect()
+    assert not err, err
+    assert proposal["meeting_ir"]["tasks"][0]["evidence_ids"] == ids[:2]
+    assert meeting._compiler_diagnostic_summary(diagnostic)["duplicate_evidence_count"] == 1
+    assert meeting.validate_meeting_ir(ir, {"s0001", "s0002"})
+    for refs in (["s0001"] * 17, ["s0003"] * 2, ["s0002", " s0002"], [" s0001"], ["s0001", []]):
+        ir["tasks"][0]["evidence_ids"] = refs
+        assert inspect()[0] is None, refs
+    roles = meeting.meeting_ir_record_contract()
+    assert "交接" in roles["tasks"]["role_evidence"]
+    assert "指代未明" in roles["relations"]["role_evidence"]
+
+
 def main():
+    test_body_citations_and_bound_duplicate_evidence()
     test_structured_handoff_survives_wiki_budget_and_legacy_migration()
     test_invalid_record_patch_exhausts_existing_revision_budget_without_commit()
     test_domain_contract_is_shared_by_generation_validation_and_publication()

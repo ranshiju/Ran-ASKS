@@ -41,6 +41,61 @@ def product_from_read(action, content):
     return None
 
 
+def claim_receipt(data, item, papers):
+    """Reconstruct a claim receipt from the returned selection, never from discovery."""
+    unit = "statement" in data
+    body = data["statement"] if unit else data["text"]
+    target = data["id"] if unit else data["page"]
+    line_no, start, end = item["span"]
+    if (item["status"] != "current" or item.get("issues") or not item["papers"]
+            or item["role"] not in ("reported", "interpretation", "synthesis")
+            or not all(type(i) is int for i in (line_no, start, end)) or line_no < 0):
+        raise ValueError("invalid claim")
+    line = body.splitlines()[line_no]
+    if not (0 <= start < end <= len(line) and line[start:end].strip() and item.get("excerpt", line) == line[start:end]):
+        raise ValueError("invalid claim span")
+    if unit:
+        if data["origin_kind"] != "synthesis" or data["status"] == "rejected" or item["section"]:
+            raise ValueError("invalid synthesis")
+        meta = {k: data[k] for k in ("status", "revision", "unresolved", "claim_mode")}
+    else:
+        if not item["section"] or not target.startswith(("academic/wiki/comparisons/", "academic/wiki/reviews/")):
+            raise ValueError("invalid claim section")
+        meta = {}
+        target += "#" + item["section"]
+    sources = sorted((papers[key] for key in item["papers"]), key=lambda paper: paper["address"])
+    versions = [(s["address"], s["version"], s["bibliography"], s["attribution"],
+                 [r["location"] for r in s["sources"]]) for s in sources]
+    version = digest([line, start, end, item["role"], versions, meta])
+    return receipt("claim", target + "::" + item["key"], version, role=item["role"],
+                   excerpt=line[start:end], sources=sources, **meta)
+
+
+def products_from_read(action, content):
+    """A whole-product read and the reviewed spans it actually contains are separate."""
+    products = []
+    if action not in {"read_section", "wiki_context", "knowledge_read"}:
+        return products
+    try:
+        data = json.loads(content) if isinstance(content, str) else content
+        primary = product_from_read(action, data)
+        if primary:
+            products.append(primary)
+        if action == "wiki_context" or (action == "read_section" and "wiki" in data):
+            data = data["wiki"]
+        if (action == "knowledge_read") != ("statement" in data) or (action == "knowledge_read" and not primary):
+            return products
+        report = data["claim_attribution"]
+        for item in report["items"]:
+            if item["status"] == "current":
+                c = claim_receipt(data, item, report["papers"])
+                if c["id"] == item["id"]:
+                    products.append(c)
+    except (IndexError, KeyError, TypeError, ValueError, AttributeError):
+        pass
+    return products
+
+
 def _unique(pairs):
     if len(dict(pairs)) != len(pairs):
         raise ValueError("duplicate access key")
@@ -176,6 +231,8 @@ class Access:
     def references(self, repo, locators, issues=(), *, document_only=False):
         problems = {item.get("locator"): item["status"] for item in issues}
         sources = []
+        # Only keep availability metadata for this list, never bytes or grant decisions.
+        by_path = {}
         for loc in dict.fromkeys(locators):
             path = loc.partition("#")[0]
             if not self.limited:
@@ -187,13 +244,17 @@ class Access:
                     except (OSError, ValueError):
                         raw = {"status": "invalid_source"}
             else:
-                raw = self.availability(repo, path)
-                if raw["status"] == "available" and not document_only:
+                if not document_only and isinstance(self.bindings.get(path), dict):
                     try:
                         self.authorized(loc)
-                        raw["read_input"] = {"locator": loc}
                     except ValueError:
-                        raw = {"status": "restricted"}
+                        sources.append({"location": loc, "raw": {"status": "restricted"}})
+                        continue
+                if path not in by_path:
+                    by_path[path] = self.availability(repo, path)
+                raw = dict(by_path[path])
+                if raw["status"] == "available" and not document_only:
+                    raw["read_input"] = {"locator": loc}
             sources.append({"location": loc, "raw": raw})
         return sources
 

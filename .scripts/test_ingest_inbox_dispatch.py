@@ -2478,7 +2478,43 @@ def test_mixed_document_domains_and_explicit_routing():
         assert not calls
 
 
+def test_remaining_observation_is_explicit_on_historical_reconciliation():
+    with tempfile.TemporaryDirectory() as directory, patch.object(module, "REPO", Path(directory).resolve()):
+        root = Path(directory)
+        inbox = root / "inbox"
+        inbox.mkdir()
+        (inbox / ".gitkeep").touch()
+        (inbox / "facts-pending.md").touch()
+        report_path = root / "cross-domain/ingest-reports/batch.json"
+        report_path.parent.mkdir(parents=True)
+        first = {"verified": True, "count": 1, "by_reason": {"prepared": 1}}
+        report = {"files": [], "inbox_remaining": first, "total": 0, "completed": 0,
+                  "failed": 0, "skipped": 0, "maintenance": {"status": "completed"}}
+        report_path.write_text(json.dumps(report))
+        with patch.object(module.inbox_source_policy, "remaining_summary", side_effect=AssertionError):
+            previous = module.reconcile_maintenance_report(report_path)
+            assert previous["inbox_remaining"] == first
+        checked = module.reconcile_maintenance_report(report_path, check_remaining=True)
+        assert checked["initial_inbox_remaining"] == first
+        assert checked["inbox_remaining_checked_at"]
+        assert checked["inbox_remaining"]["verified"] and checked["inbox_remaining"]["count"] == 0
+        (inbox / ".DS_Store").touch()
+        repeated = module.reconcile_maintenance_report(report_path, check_remaining=True)
+        assert repeated["initial_inbox_remaining"] == first
+        assert repeated["inbox_remaining"]["count"] == 1 and (inbox / ".DS_Store").is_file()
+        assert json.loads(report_path.read_text())["initial_inbox_remaining"] == first
+        del report["inbox_remaining"]
+        report_path.write_text(json.dumps(report))
+        try:
+            module.reconcile_maintenance_report(report_path, check_remaining=True)
+        except ValueError as exc:
+            assert "whole-inbox" in str(exc)
+        else:
+            raise AssertionError("single-file report treated as a whole-inbox scan")
+
+
 def main():
+    test_remaining_observation_is_explicit_on_historical_reconciliation()
     test_meeting_hints_require_compatible_session_identity()
     test_mixed_document_domains_and_explicit_routing()
     test_pending_inbox_publishes_deferred_parent_without_scanning()

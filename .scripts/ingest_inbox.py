@@ -1756,7 +1756,16 @@ def _reconcile_hub_candidate_handoffs(maintenance: dict, kind: str, resolve) -> 
     return changed
 
 
-def reconcile_maintenance_report(report_path: Path) -> dict:
+def recheck_inbox_remaining(repo: Path, report: dict) -> None:
+    """Preserve the first whole-inbox observation even across repeated resumes."""
+    if not isinstance(report.get("inbox_remaining"), dict):
+        return
+    report.setdefault("initial_inbox_remaining", report["inbox_remaining"])
+    report["inbox_remaining"] = inbox_source_policy.remaining_summary(repo, report["files"])
+    report["inbox_remaining_checked_at"] = datetime.now().astimezone().isoformat()
+
+
+def reconcile_maintenance_report(report_path: Path, *, check_remaining: bool = False) -> dict:
     """Repair one historical report using only recorded transaction decisions."""
     import inbox_state
     import hub_semantics
@@ -1768,6 +1777,10 @@ def reconcile_maintenance_report(report_path: Path) -> dict:
         receipt_path = (REPO / receipt_rel).resolve()
         receipt_path.relative_to((REPO / "temp/inbox-maintenance").resolve())
         report["maintenance"] = json.loads(receipt_path.read_text(encoding="utf-8"))
+    if check_remaining:
+        if not isinstance(report.get("inbox_remaining"), dict):
+            raise ValueError("expected a whole-inbox report with an original scan")
+        recheck_inbox_remaining(REPO, report)
     if not publish_maintenance_report(report_path, report):
         return _compact_summary(report, report_path)
     for item in report.get("files", []):
@@ -1880,7 +1893,8 @@ def _compact_summary(report: dict, report_path: Path) -> dict:
         "files": files,
     }
     compact["artifact_refs"] = {"report": compact["report_path"]}
-    for key in ("removed_directories", "removed_metadata", "inbox_remaining"):
+    for key in ("removed_directories", "removed_metadata", "inbox_remaining",
+                "initial_inbox_remaining", "inbox_remaining_checked_at"):
         if report.get(key):
             compact[key] = report[key]
     if report.get("maintenance"):
@@ -1999,7 +2013,11 @@ def main():
     ap.add_argument("--allow-remote-ocr", action="store_true", help="显式授权单图片上传 OCR API")
     ap.add_argument("--reconcile-maintenance-report", type=Path,
                     help="修复指定历史摄入报告的维护关联并重放已有裁决（不重摄入）")
+    ap.add_argument("--check-remaining", action="store_true",
+                    help="对账时只读复查整箱剩余项，保留初次扫描")
     args = ap.parse_args()
+    if args.check_remaining and not args.reconcile_maintenance_report:
+        ap.error("--check-remaining requires --reconcile-maintenance-report")
     per_file = {}
     if args.subproject_for and (args.profile != "legacy" or args.resume or args.download or args.file
                                 or args.stdin or args.import_file or args.reconcile_maintenance_report):
@@ -2079,7 +2097,8 @@ def main():
                 or args.classification_file or args.document_type or args.as_document):
             ap.error("--reconcile-maintenance-report 不得与摄入操作组合")
         try:
-            result = reconcile_maintenance_report(REPO / args.reconcile_maintenance_report)
+            result = reconcile_maintenance_report(REPO / args.reconcile_maintenance_report,
+                                                  check_remaining=args.check_remaining)
         except (OSError, ValueError) as exc:
             print(json.dumps({"status": "validation_error", "errors": [str(exc)]}, ensure_ascii=False))
             raise SystemExit(1)

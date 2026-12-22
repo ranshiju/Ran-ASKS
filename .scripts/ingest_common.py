@@ -2173,6 +2173,9 @@ def _reconcile_parent_batch_report(repo: Path, state: dict):
         report["files"] = refreshed
         report.update(_report_counts(refreshed))
         report["reconciled_at"] = datetime.now(timezone.utc).isoformat()
+        if "inbox_remaining" in report:
+            from ingest_inbox import recheck_inbox_remaining
+            recheck_inbox_remaining(repo, report)
         _write_json_atomic(report_path, report)
         return report_path, report
     return None

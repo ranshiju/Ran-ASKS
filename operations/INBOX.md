@@ -10,6 +10,8 @@
 - **原件保护记录**　仅整箱收尾检查 `.source-retention/`，群晖可见布局使用 `source-retention/`。逐条核对记录格式、相对路径和文件名中的路径散列，仅在确认原路径缺失时移除记录。原件仍在、路径为链接、记录损坏或路径无法核实时保留。用 `rmdir` 回收空的策略目录，目录已移除或不存在时仅解除精确指向 `source-retention` 的本地兼容链接。
 - **验收**　整箱回执用 `removed_metadata` 和 `removed_directories` 列出该步实际移除项。收尾时另做一次只读检查，`inbox_remaining.permanent` 列出实际存在的常驻文件，`count` 和 `by_reason` 统计其余项，`items` 最多显示 20 条路径及原因，`omitted` 表示省略数。普通目录按内部文件或空目录计数，受保护原件单列，隐藏目录、策略目录、系统目录和链接只计入口。若 `verified=false`，查看 `unverified_paths`，不能宣称已清空。只有复查完整、其余项为零且两个常驻文件都在，才能确认物理目录符合预期。申明是否待处理另看 `fact_entries`。Finder 可能再次生成 `.DS_Store`，下次运行会再次清理。
 
+**续跑复查。** 原整箱报告在事务续跑时将首次观察保留为 `initial_inbox_remaining`，用 `inbox_remaining` 和 `inbox_remaining_checked_at` 记录最近的只读复查。另一批后来放入的文件也会出现在复查中。历史报告默认只对账。需要确认当前目录时，对已有整箱报告使用 `python3 .scripts/ingest_inbox.py --reconcile-maintenance-report <报告路径> --check-remaining --output-view agent`。该选项只读取目录，不清理文件或重摄入。无初次扫描的报告不能补造整箱回执。
+
 “摄入 inbox”默认递归扫描各级材料目录。只读计划、执行预览、Agent/API 分发和论文批处理共用文件发现规则。使用相对于 inbox 的路径区分不同目录下的同名材料。计划中未知格式仍逐项可见；实际提交数量以事务回执为准。
 
 隐藏项、符号链接、群晖缩略图目录 `@eaDir`、回收站 `#recycle` 和受管保留标记目录跳过。受保护原件在计划的 `retained_sources` 中单列。只有根目录的 `facts-pending.md` 进入用户申明流程。PDF 的 RIS/BibTeX 伴随文件在该 PDF 所在目录内匹配。API 论文批次只分发本轮已分类选中的路径。

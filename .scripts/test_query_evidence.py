@@ -171,6 +171,29 @@ class QueryEvidenceTests(unittest.TestCase):
             self.assertFalse(self.cli("read-raw", locator)["ok"])
             self.assertFalse(self.cli("source-search", "Private detail")["ok"])
 
+    def test_footnote_access_is_per_range_and_snapshot_is_per_list(self):
+        path = "academic/raw/a.md"
+        self.configure(workspace_products=True, raw={path: self.rule})
+        access = qa.evidence.current()
+        spans = [path + suffix for suffix in ("#L1", "#L2", "#L3", "#L3-L4")]
+        with patch.object(access, "_snapshot", wraps=access._snapshot) as snapshot:
+            rows = access.references(self.root, spans)
+            self.assertEqual(snapshot.call_count, 1)
+            self.assertEqual([row["raw"]["status"] for row in rows],
+                             ["restricted", "available", "available", "restricted"])
+            for row in rows[1:3]:
+                self.assertEqual(row["raw"]["read_input"]["locator"], row["location"])
+            self.raw.write_text("replaced")
+            denied = access.references(self.root, [spans[0]])
+            self.assertEqual(denied[0]["raw"], {"status": "restricted"})
+            self.assertEqual(snapshot.call_count, 1)
+            changed = access.references(self.root, spans[1:3])
+            self.assertEqual(snapshot.call_count, 2)
+            self.assertTrue(all(i["raw"]["status"] == "version_mismatch" for i in changed))
+            with self.assertRaisesRegex(ValueError, "version_mismatch"):
+                access.read(self.root, spans[1], 100)
+            self.assertEqual(snapshot.call_count, 3)
+
     def test_mixed_original_ranges_version_and_revocation(self):
         self.configure(raw={"L1": self.rule, "L2": "restricted"})
         c = self.product()
@@ -284,6 +307,64 @@ class QueryEvidenceTests(unittest.TestCase):
                 self.assertNotIn("product_citation", self.action(hit["read_action"], **hit["read_input"]))
             page.write_text(header + body + "Unknown reference[^missing]")
             self.assertNotIn("product_citation", self.action(hit["read_action"], **hit["read_input"]))
+
+    def test_subsection_receipt_only_identifies_the_work_and_selected_text(self):
+        page = "academic/wiki/papers/nested.md"
+        target = self.root / page
+        target.parent.mkdir(parents=True)
+        header = ("---\ntype: paper-summary\nstatus: current\ntitle: Work\nauthors: [Author]\n"
+                  "date: 2024\ndoi: 10.1234/demo.1\nsources: [academic/raw/a.md]\n---\n")
+        body = ("## Navigation\nOverview[^lead]\n## Content\n### Setup\nConditions.\n"
+                "### Results\n#### Cost\nPer step at fixed rank.\n## Sources\n[^lead]: academic/raw/a.md#L2")
+        target.write_text(header + body)
+        citations = []
+        for permission in ("not_distributed", "restricted", self.rule):
+            self.configure(workspace_products=True, raw={"academic/raw/a.md": permission})
+            with self.subTest(permission=permission):
+                data = self.action("read_section", page=page, section="Cost")
+                receipt = data["product_citation"]
+                self.assertEqual(receipt["attribution"], "document_only")
+                self.assertEqual(receipt["address"], page + "#cost")
+                self.assertEqual(receipt["bibliography"]["doi"], "10.1234/demo.1")
+                self.assertEqual(receipt["sources"][0]["location"], "academic/raw/a.md")
+                self.assertEqual(receipt["sources"][0]["raw"]["status"],
+                                 permission if isinstance(permission, str) else "available")
+                self.assertEqual(data["raw_citations"], [])
+                self.assertNotIn("Conditions.", data["text"])
+                self.assertEqual(qa.evidence.product_from_read("read_section", data), receipt)
+                self.assertFalse(qo._check_citations([self.rule["locator"]], [], {receipt["id"]: receipt})["ok"])
+                citations.append(receipt["id"])
+        self.assertEqual(len(set(citations)), 1)
+        self.assertEqual(self.cli("read-section", page + "#cost")["result"]["product_citation"]["id"], citations[0])
+        self.configure(workspace_products=True, raw={})
+        target.write_text(header.replace("academic/raw/", "raw/") + body)
+        legacy = self.action("read_section", page=page, section="Cost")["product_citation"]
+        self.assertEqual(legacy["sources"], [{"location": "academic/raw/a.md", "raw": {"status": "restricted"}}])
+        target.write_text(header + body.replace("fixed rank", "fixed dimension"))
+        self.assertNotEqual(self.action("read_section", page=page, section="Cost")["product_citation"]["id"], citations[0])
+
+    def test_subsection_has_no_implicit_citation_across_boundaries(self):
+        self.configure(workspace_products=True)
+        page = "academic/wiki/papers/legacy.md"
+        target = self.root / page
+        target.parent.mkdir(parents=True)
+        header = ("---\ntype: paper-summary\nstatus: current\ntitle: Work\nauthors: [A]\n"
+                  "date: 2024\nsources: [academic/raw/a.md]\n---\n")
+        body = "## Content\n### Result\nPer step.\n"
+        for variant in (header.replace("a.md]", "a.md, academic/raw/b.md]") + body,
+                        header.replace("academic/raw/a.md", "raw/../private/a.md") + body,
+                        header.replace("[A]", "[]") + body, header.replace("current", "draft") + body,
+                        header + body + "### Result\nAnother result.\n",
+                        header + body + "## Content\nOther content.\n",
+                        header + body.replace("## Content", "## Navigation"),
+                        header + "## Content\n### References\n#### Result\nReference only.",
+                        header + body + "Unknown[^missing]",
+                        header + body + "### Other\nCited[^1]\n## Sources\n[^1]: academic/raw/a.md#L2"):
+            with self.subTest(body=variant):
+                target.write_text(variant)
+                self.assertNotIn("product_citation", self.action("read_section", page=page, section="Result"))
+        self.assertEqual(self.action("read_section", page=page, section="Other")["product_citation"]["attribution"],
+                         "section_footnotes")
 
     def test_default_workspace_keeps_missing_distinct_and_rejects_product_as_raw(self):
         os.environ.pop("ASKS_QUERY_ACCESS")

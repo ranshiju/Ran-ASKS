@@ -2284,7 +2284,12 @@ def test_resume_reconciles_single_item_report_preserving_initial_result():
         path = reports / "20261104-120000.json"
         initial = {"file": "paper.pdf", "status": "agent_required", "transaction_id": "txn",
                    "errors": ["author conflict"], "next_action": "repair_api_workspace_then_resume"}
-        path.write_text(json.dumps({"session_id": "initial", "files": [initial],
+        inbox = root / "inbox"
+        inbox.mkdir()
+        (inbox / ".gitkeep").touch()
+        (inbox / "facts-pending.md").touch()
+        first = {"verified": True, "count": 1, "by_reason": {"prepared": 1}}
+        path.write_text(json.dumps({"inbox_remaining": first, "session_id": "initial", "files": [initial],
                                     "completed": 0, "awaiting_agent": 1}))
         # A later resume report must not hide the originating intake report.
         (reports / "resume-txn.json").write_text(json.dumps({"files": [initial]}))
@@ -2297,8 +2302,14 @@ def test_resume_reconciles_single_item_report_preserving_initial_result():
         assert "next_action" not in report["files"][0]
         assert report["initial_files"] == [initial]
         assert report["reconciled_at"]
+        assert report["initial_inbox_remaining"] == first
+        assert report["inbox_remaining"]["verified"] and report["inbox_remaining"]["count"] == 0
+        assert report["inbox_remaining_checked_at"]
+        (inbox / "new.txt").touch()
         _path, repeated = ic._reconcile_parent_batch_report(root, state)
         assert repeated["initial_files"] == [initial]
+        assert repeated["initial_inbox_remaining"] == first
+        assert repeated["inbox_remaining"]["count"] == 1 and (inbox / "new.txt").exists()
         state["transaction_id"] = "unrelated"
         assert ic._reconcile_parent_batch_report(root, state) is None
 

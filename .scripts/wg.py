@@ -407,7 +407,22 @@ def cmd_knowledge(args):
     try:
         if (args.target or args.source_locators or args.comparison_ids) and args.knowledge_action not in {"prepare", "run"}:
             raise ValueError("--target/--source-locator/--compare-with are only valid for prepare or run")
-        if args.knowledge_action == "prepare":
+        if args.paper and args.knowledge_action != "attribution-impact":
+            raise ValueError("--paper is only valid for attribution-impact")
+        if args.knowledge_action.startswith("attribution-"):
+            import claim_attribution as ca
+            apply = args.knowledge_action == "attribution-apply"
+            if apply != (args.reviewed_sha256 is not None):
+                raise ValueError("--reviewed-sha256 is required only for attribution-apply")
+            with qa.query_scope("academic"):
+                if args.knowledge_action == "attribution-impact":
+                    result = ca.impact(REPO, [args.identifier, *args.paper], qa.paper_section_version)
+                    return envelope("knowledge", result, status="ok" if result["complete"] else "partial")
+                patch = None if args.knowledge_action == "attribution-check" else ca.parse_json(sys.stdin.read(256001))
+                result = ca.manage(REPO, args.identifier, qa.read_wiki_data, patch=patch, reviewed=args.reviewed_sha256)
+        elif args.reviewed_sha256 is not None:
+            raise ValueError("--reviewed-sha256 is only valid for attribution-apply")
+        elif args.knowledge_action == "prepare":
             result = kc.prepare(args.identifier, repo=REPO, focus=args.focus, refresh=args.refresh,
                                 target=args.target, source_locators=args.source_locators, comparison_ids=args.comparison_ids,
                                 strategy=getattr(args, "strategy", "survey"))
@@ -978,7 +993,11 @@ def build_parser():
     p = sub.add_parser("ku-read", help="读取 KU 当前表述与来源依据")
     p.add_argument("unit_id"); p.add_argument("--domain", default="academic"); p.set_defaults(func=cmd_knowledge_query)
     p = sub.add_parser("knowledge", help="Source-first 知识任务：prepare 为宿主 Agent，run 为显式 API")
-    p.add_argument("knowledge_action", choices=("prepare", "run", "show", "check", "apply", "expand", "rebuild-index"))
+    p.add_argument("knowledge_action", choices=("prepare", "run", "show", "check", "apply", "expand", "rebuild-index",
+                                                  "attribution-check", "attribution-plan", "attribution-apply",
+                                                  "attribution-impact"))
+    p.add_argument("--paper", action="append", default=[], help="attribution-impact 额外检查的论文导读路径，可重复")
+    p.add_argument("--reviewed-sha256", help="分项归属提交须匹配当前预览摘要，补丁经标准输入传入")
     p.add_argument("identifier", nargs="?", default="")
     p.add_argument("--focus", default=""); p.add_argument("--refresh", action="store_true")
     p.add_argument("--strategy", choices=("survey", "selective"), default="survey")

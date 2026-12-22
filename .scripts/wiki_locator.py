@@ -324,6 +324,26 @@ def parse_wiki_text(text: str) -> tuple[list[WikiSection], dict[str, str]]:
     return sections, definitions
 
 
+def wiki_metadata(text: str) -> dict:
+    """Read bibliography from the same snapshot as the selected section."""
+    import yaml
+    front = re.match(r"^---\r?\n(.*?)\r?\n---(?:\r?\n|$)", text, re.S)
+    if front:
+        try:
+            metadata = yaml.load(front.group(1), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
+            if isinstance(metadata, dict):
+                return metadata
+        except yaml.YAMLError:
+            pass
+    return {}
+
+
+def unique_section(sections, slug):
+    """Only a unique heading can serve as a durable section address."""
+    matches = [item for item in sections if item.slug == slug]
+    return matches[0] if len(matches) == 1 else None
+
+
 def parse_wiki_page(path: Path | str) -> tuple[list[WikiSection], dict[str, str]]:
     target = Path(path)
     return parse_wiki_text(target.read_text(encoding="utf-8", errors="replace"))
@@ -346,7 +366,12 @@ def read_wiki_locator(value: str, section: str = "") -> dict:
 
 
 def read_wiki_snapshot(value: str, section: str = "") -> tuple[dict, str]:
-    """Section and page metadata must come from one file version."""
+    result, snapshot, _sections = read_wiki_selection(value, section)
+    return result, snapshot
+
+
+def read_wiki_selection(value: str, section: str = "") -> tuple[dict, str, list[WikiSection]]:
+    """Resolve the requested text, metadata and section boundaries in one pass."""
     path_part, fragment = raw_locator.split_locator(value)
     target = resolve_wiki_path(path_part or value)
     if target is None:
@@ -361,13 +386,18 @@ def read_wiki_snapshot(value: str, section: str = "") -> tuple[dict, str]:
     if item is None:
         raise KeyError(f"section '{wanted}' 不存在；可用: {', '.join(available)}")
     rel = target.resolve().relative_to(REPO.resolve()).as_posix()
+    return section_result(rel, item), text, sections
+
+
+def section_result(page: str, item: WikiSection) -> dict:
+    """Canonical section payload for an already located Wiki snapshot."""
     return {
-        "page": rel,
+        "page": page,
         "section": item.slug,
         "heading": item.title,
         "text": item.text,
         "raw_citations": list(item.raw_citations),
-    }, text
+    }
 
 
 def validate_wiki_page(path: Path | str, *, require_citations: bool = False,

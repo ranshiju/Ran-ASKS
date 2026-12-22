@@ -34,7 +34,7 @@ CURRENT_ACTION_EVIDENCE = (
     "决策、待办与学生下一步使用同一讨论结束状态。被撤回的早期行动只留在正文背景。"
     "保留比较对象、实验或模拟范围、前置条件及待确认事项；引用支持当前状态的证据，"
     "不能只引开头自动摘要或早期建议。摘要与后段不一致且无法确定时明确标记待确认，"
-    "不把原行动无条件保留；较晚出现的助手评论不自动优先于直接陈述。"
+    "不把原行动无条件保留；分别标明指导者建议、执行者自己的计划和会议助手推测。较晚出现的助手评论不自动优先于直接陈述。"
     "交付前逐条对照 tasks.text 与 decisions.text：正文或决策中的取消、替代、范围限制"
     "必须落实到该任务的 text 和 evidence_ids，不能仅在正文另作说明。"
 )
@@ -42,7 +42,7 @@ ROLE_EVIDENCE = {
     "attendees": "依据明确出席名单、实际发言或互动记录。人物身份匹配、被提及、被布置会后任务均不单独证明参会；点名无回应也不证明缺席。",
     "reports": "依据该人的实际汇报，区分汇报者与被谈论的人；自动会议助手是记录载体，助手的解释或推测保持来源归属。",
     "decisions": CURRENT_ACTION_EVIDENCE,
-    "tasks": "区分指派者、执行者与协作对象，结合上下文保留行动及各方关系。每条记录只对应一位执行者，assignee 与 assignee_label 指同一人，已匹配姓名复用候选目录的对应标签。原文明示多人共同执行时逐人记录，复用共同动作与证据，在 text 中保留协作关系；仅被提及的协作对象不自动成为执行者。动作明确但执行者未明确时 assignee、assignee_label 同为空；执行者称呼明确但全局身份未匹配时仅 assignee 为空并保留原称呼。",
+    "tasks": "区分指派者、执行者与协作对象，结合上下文保留行动及各方关系。每条记录只对应一位执行者，assignee 与 assignee_label 指同一人，已匹配姓名复用候选目录的对应标签。原文明示多人共同执行时逐人记录，复用共同动作与证据，在 text 中保留协作关系；交接时按人拆开不同动作，保留交付对象和前提。按姓名检查每人能否找到自己的行动，避免把整组分工复制给每人。仅被提及的协作对象不自动成为执行者。动作明确但执行者未明确时 assignee、assignee_label 同为空；执行者称呼明确但全局身份未匹配时仅 assignee 为空并保留原称呼。",
     "relations": "扩展关系只连接证据明确的概念或已关联的人物，两端均为非空的确定端点。涉及身份未关联的人物时，重要关系保留在 Wiki 正文中，使用原称呼、来源归属及 Raw 引用；该关系不进入 relations，不填空端点或猜测人物身份。",
 }
 ROLE_EVIDENCE["tasks"] += CURRENT_ACTION_EVIDENCE
@@ -51,11 +51,11 @@ ROLE_EVIDENCE["person_updates"] = (
     "目录外人物的事实保留在正文/汇报/待办，不生成其 person_updates；目录无匹配时返回空数组。"
     + CURRENT_ACTION_EVIDENCE
 )
-ROLE_EVIDENCE["relations"] += "同场讨论、相邻段落或共享术语不足以证明议题间关系；每条关系须有直接支持两端联系的证据。"
+ROLE_EVIDENCE["relations"] += "同场讨论、相邻段落或共享术语不足以证明议题间关系；逐条只看所引片段，能否说明两端如何相连？若只支持一端、方法指代未明或联系仅靠推测，保留议题并省去该关系。每条关系须有直接支持两端联系的证据。"
 WIKI_CONTENT_CONTRACT = (
     "Navigation 概述检索主题，Content 保留研究问题、关键观察、解释、方法限制和未决矛盾，来源限制简明表述。"
     "参会者、议题、汇报、决策、待办和学生指导的完整清单、人物链接及记录条数由程序从 MEETING_IR 生成。"
-    "正文只在解释上下文需要时提及人物或事件，省略重复清单和汇总数量。"
+    "正文独立写清结论、条件和归属，关键判断后用 [s0001] 形式逐条引用本次目录内的证据，脚注由程序生成。正文只在解释上下文需要时提及人物或事件，省略重复清单和汇总数量。"
     "同一议题出现后续澄清、更正或撤回时，正文连接前述质疑/方案与后续说明，按讨论结束时的状态表述，分歧仍未解决则保留未决。"
     "后续说明只支持其明确陈述的内容；当事人自述和助手评论分别归属，均不自动升级为已证实结论。"
 )
@@ -215,8 +215,8 @@ def validate_preprocess(value) -> bool:
 def _valid_evidence_ids(value, allowed: set[str] | None) -> bool:
     if not isinstance(value, list) or not value or len(value) > 16:
         return False
-    ids = [str(item).strip() for item in value]
-    if any(not item or not re.fullmatch(r"s\d{4}", item) for item in ids):
+    ids = value
+    if any(not isinstance(item, str) or not re.fullmatch(r"s\d{4}", item) for item in ids):
         return False
     if len(ids) != len(set(ids)):
         return False
@@ -359,7 +359,28 @@ def parse_proposal(text: str) -> tuple[dict | None, str]:
     return proposal, error
 
 
-def parse_proposal_detailed(text: str) -> tuple[dict | None, str, dict]:
+def normalize_bound_evidence(ir, allowed: set[str]) -> int:
+    """Only collapse exact duplicates inside a bounded, fully bound v3 record."""
+    if not isinstance(ir, dict) or ir.get("protocol_version") != PROTOCOL_VERSION:
+        return 0
+    removed = 0
+    for section in MEETING_IR_RECORD_FIELDS:
+        rows = ir.get(section)
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            refs = row.get("evidence_ids") if isinstance(row, dict) else None
+            if (not isinstance(refs, list) or not 2 <= len(refs) <= 16
+                    or not all(isinstance(ref, str) and ref in allowed for ref in refs)):
+                continue
+            unique = list(dict.fromkeys(refs))
+            if len(unique) < len(refs):
+                removed += len(refs) - len(unique)
+                row["evidence_ids"] = unique
+    return removed
+
+
+def parse_proposal_detailed(text: str, *, evidence_ids: set[str] | None = None) -> tuple[dict | None, str, dict]:
     preprocess_text = _section(text, PREPROCESS_DELIMITER, WIKI_DELIMITER)
     if not preprocess_text:
         error = f"missing {PREPROCESS_DELIMITER} section"
@@ -435,7 +456,12 @@ def parse_proposal_detailed(text: str) -> tuple[dict | None, str, dict]:
             meeting_ir["protocol_version"] = PROTOCOL_VERSION
             meeting_ir["person_updates"] = []
     else:
-        ir_errors = validate_meeting_ir(meeting_ir)
+        if evidence_ids is not None:
+            removed = normalize_bound_evidence(meeting_ir, evidence_ids)
+            if removed:
+                normalization_diagnostic.setdefault("normalizations", []).append("MEETING_IR.duplicate_evidence_ids")
+                normalization_diagnostic["duplicate_evidence_count"] = removed
+        ir_errors = validate_meeting_ir(meeting_ir, evidence_ids)
     if ir_errors:
         error = f"invalid {version or PROTOCOL_VERSION} meeting IR"
         return None, error, {"kind": "schema", "stage": "validate_meeting_ir",

@@ -1,6 +1,7 @@
 """Non-production fixtures for independent knowledge editions."""
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,6 +9,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -90,6 +92,57 @@ class TestEditions(unittest.TestCase):
         with self.assertRaises(ValueError):
             pk.validate(candidate["selection"])
 
+    def test_review_keeps_conditions_private_and_respects_product_access(self):
+        papers = self.root / "academic/wiki/papers"
+        papers.mkdir(parents=True)
+        page = papers / "a.md"
+        page.write_text("---\ntitle: Study\ntype: paper-summary\nstatus: current\ndate: 2022\n"
+                        "authors: [Researcher]\nvenue: Journal\ndoi: 10.1234/demo\n"
+                        "sources: [academic/raw/a/paper.md]\n---\n## Navigation\nOverview.[^1]\n"
+                        "## Content\n### Cost\nOnly per step at fixed rank, Table 3.[^1]\n"
+                        "## Sources\n[^1]: academic/raw/a/paper.md#L1\n")
+        policy = self.root / "access.json"
+        config = dict(schema="query-access-v1", scope="editor", workspace_products=True)
+        policy.write_text(json.dumps(config))
+        with patch.dict(os.environ, ASKS_QUERY_ACCESS=str(policy)), \
+                patch.object(pk, "read_bytes", wraps=pk.read_bytes) as reads, \
+                patch.object(Path, "resolve", autospec=True, side_effect=Path.resolve) as resolve:
+            candidate = pk.draft(["a"], self.root)
+            reads.assert_called_once_with(page)
+            self.assertFalse(any("raw" in args[0].parts for args, _ in resolve.call_args_list))
+            row = candidate["bindings"][0]
+            self.assertIn("wiki_only", row["flags"])
+            self.assertEqual(row["page_sha256"], pk.digest(page.read_bytes()))
+            review = row["content_review"]
+            self.assertEqual(review["status"], "included")
+            self.assertIn("fixed rank, Table 3", review["text"])
+            self.assertNotIn("## Sources", review["text"])
+            self.assertEqual(review["read_input"]["page"], "academic/wiki/papers/a.md")
+            selection = candidate["selection"]
+            self.assertEqual(selection["works"][0]["doi"], "10.1234/demo")
+            self.assertEqual(selection["entries"][0]["body"], "Overview.")
+            self.assertNotIn("fixed rank", str(selection))
+            self.assertNotIn("academic/", str(selection))
+            self.assertNotIn("content_review", str(pk.inventory(self.root)))
+            with self.assertRaisesRegex(ValueError, "restricted"):
+                pk.draft(["a"], self.root, pdf=True)
+            config["workspace_products"] = False
+            policy.write_text(json.dumps(config))
+            with self.assertRaisesRegex(ValueError, "restricted"):
+                pk.draft(["a"], self.root)
+
+    def test_editorial_context_never_silently_truncates_or_chooses_duplicate_content(self):
+        for status, text in (("missing", "## Navigation\nIntro"),
+                             ("empty", "## Content\n### Title\n"),
+                             ("ambiguous", "## Content\nOne\n## Content\nTwo"),
+                             ("read_required", "## Content\n" + "x" * 12001 + "\nOnly at fixed cost.")):
+            with self.subTest(status=status):
+                _, review = pk._editorial_context("a", text)
+                self.assertEqual(review["status"], status)
+                self.assertNotIn("text", review)
+                if status == "read_required":
+                    self.assertEqual(review["read_input"]["section"], "content")
+
     def test_forbidden_fields_and_unsafe_text(self):
         for value in ("academic/raw/file.md", "private/notes", "synology://abc", "admin/a", "/home/example",
                       "![image](x)", "a@host.test", "</script><script>1", "file:///tmp/x", "#L88"):
@@ -119,6 +172,20 @@ class TestEditions(unittest.TestCase):
                 pk.validate(bad)
         with self.assertRaises(ValueError):
             pk.query(self.data, "read", ["missing"])
+
+    def test_export_local_identifiers_and_paths_are_not_public_fields(self):
+        for value in (r"academic\wiki\papers\notes.md", r"C:\research\a.md",
+                      "来源S-" + "a" * 24, "P-" + "c" * 24 + "的版本",
+                      "内部Ｋ－" + "0" * 24, "来源academic/raw/work.pdf"):
+            with self.subTest(value=value):
+                data = deepcopy(self.data)
+                data["entries"][0]["body"] = value
+                with self.assertRaises(ValueError):
+                    pk.build(data, self.dest, pk.digest(pk.encode(data)))
+                self.assertFalse(self.dest.exists())
+        data = deepcopy(self.data)
+        data["entries"][0]["body"] = "Reference:\nThe conventional K-12 example."
+        self.assertEqual(pk.validate_export(data), data)
 
     def test_changed_input_and_immutable_build(self):
         self.data["entries"][0]["body"] += "edited"

@@ -1462,6 +1462,8 @@ def test_paper_wiki_claim_rules_are_shared_by_prompt_adapters():
     for prompt in prompts:
         for rule in module.PAPER_WIKI_CLAIM_RULES:
             assert rule in prompt
+        for part in ("单读这一节", "固定量", "单步与总成本", "已核对且有助查阅", "勿从解析行号推造"):
+            assert part in prompt
     # Standalone semantic API and structured Agent handoffs must not lose the
     # qualifications preserved by the Wiki-producing adapters above.
     semantic = module.build_slots_prompt("# Example")

@@ -23,8 +23,8 @@ def for_action(action, *, ok=True, content=None):
     """A successful read describes material type, not a scientific quality grade."""
     role = _ROLES.get(action.replace("-", "_")) if isinstance(action, str) else None
     if ok and content and action in {"read_section", "read-section", "wiki_context"}:
-        from query_evidence import product_from_read
-        if product_from_read(action.replace("-", "_"), content):
+        from query_evidence import products_from_read
+        if products_from_read(action.replace("-", "_"), content):
             role = "knowledge"
     return {"role": role, "guidance": USAGE_INSTRUCTIONS[role]} if ok is True and role else None
 
