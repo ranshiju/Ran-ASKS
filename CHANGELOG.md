@@ -7,6 +7,23 @@ manifests and checksums.
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-23
+
+### Version decision / 版本判断
+
+- PATCH: Update the bilingual overview and clarify citation and verification guidance. Commands and data formats are unchanged.
+- PATCH（中文）：更新双语系统概览图，说明文献溯源与原文核验的区别。命令和数据格式保持不变。
+
+### Highlights
+
+- Follow two papers from reading to comparison in the new English and Chinese diagrams. The original diagram now accompanies the explanation of knowledge compilation.
+- See what a guide can support without the original file and when you need permission to check a passage. The Chinese introduction and printable PDF use the same example.
+
+### 主要更新
+
+- 中英文 README 新增系统概览图，以两篇论文为例展示如何从阅读走向比较。原图移至知识编译原理部分。
+- 说明未附原件时如何依据导读追溯文献，以及何时需要获准核对原文。中文介绍和 PDF 同步更新。
+
 ## [0.35.0] - 2026-12-22
 
 ### Version decision / 版本判断
@@ -1111,5 +1128,7 @@ manifests and checksums.
 
 [0.34.1]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.34.1
 
-[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.35.0...HEAD
 [0.35.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.35.0
+
+[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.35.1

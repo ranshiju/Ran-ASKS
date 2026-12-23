@@ -12,7 +12,13 @@ text coverage and rendering. Earlier releases retained the original Word layout
 and appended updates; those statements below describe their historical editions.
 The repository does not rely on GitHub's PDF previewer.
 
-## Current edition: v0.35.0 / 当前版本
+## Current edition: v0.35.1 / 当前版本
+
+The December 23 edition illustrates how to compare two papers, trace a conclusion to a guide and decide when to consult the original. The diagram appears in both the Markdown and PDF editions.
+
+2026 年 12 月 23 日版增加系统概览图，以比较两篇论文为例，说明如何追溯结论以及何时需要核对原件。Markdown 和 PDF 均收录此图。
+
+## Previous edition: v0.35.0 / 历史版本
 
 The December 22 edition follows a cost comparison through a correction to one paper guide. It shows how to find affected claims, select material for a reviewed package and check a meeting handoff after resuming an inbox batch.
 

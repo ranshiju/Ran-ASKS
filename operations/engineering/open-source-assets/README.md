@@ -57,18 +57,23 @@ general readers who want to understand what ASKS does and how to approach it.
 source-traceable knowledge system for sustained scientific work. Ran-ASKS is
 its source-available engineering implementation.
 
-**Interpret knowledge. Organize for use. Reason to solve.** Sources remain
-preserved, while readable knowledge and navigation are compiled for actual uses.
-Researchers and agents can inspect, revise and inherit this work. Academic answers identify
-the work, the material used and any original passages checked.
+**Interpret knowledge. Organize for use. Reason to solve.**
 
-![Scientific knowledge compilation in ASKS](docs/assets/scientific-knowledge-compilation.png)
+How do two methods compare when you have only one original paper? Researchers
+and agents can use the guides they have read to compare assumptions and results.
+Each answer identifies its sources and flags details that still need checking.
 
-*A preserved source is compiled into complementary Wiki and graph surfaces.
-Follow the links to read an explanation and, when permitted, check the
-corresponding source passage.*
+![Researchers and AI agents compare two papers, trace claims to the guides they read and revisit conclusions after an edit.](docs/assets/ASKS-overview-en.png)
 
-## What's new in v0.35.0
+*Blue and orange represent two papers. The curves are illustrative.*
+[View the diagram as SVG](docs/assets/ASKS-overview-en.svg)
+
+## What's new in v0.35.1
+
+The overview above shows how to use the knowledge you have already organized.
+The [compilation diagram](#why-knowledge-compilation) shows how ASKS builds it.
+
+### Tracing claims in v0.35.0
 
 “Which comparisons should I revisit after correcting the cost estimate in
 one paper guide?” You can now [trace individual claims](operations/engineering/knowledge-units.md#claim-maintenance)
@@ -420,19 +425,25 @@ For a scientist, the result is an inspectable body of notes, relations,
 research structure, and open work that can continue across papers, projects,
 and agent sessions.
 
+![How ASKS compiles a preserved source into a readable Wiki page and an evolving graph of research topics](docs/assets/scientific-knowledge-compilation.png)
+
+*The diagram shows how to follow a reference back to an original passage
+when you have access. The graph helps you find where to look.*
+
 ## What ASKS builds
 
 | Surface | Role | Authority |
 | --- | --- | --- |
 | Preserved source record (`raw/`) | Stable facts and source-addressable derivatives | Primary evidence for what the received record states |
-| Wiki view (`wiki/`) | Human- and LLM-readable compiled knowledge | Revisable interpretation linked to source evidence |
+| Wiki pages and [knowledge units](operations/engineering/knowledge-units.md) | Explanations, comparisons and the conditions under which a result holds | Cite the version you read and the work it describes |
 | Graph and Hubs (`graph.db`, `cross-domain/`) | Relations, aliases, research regions, and navigation | Approximate knowledge structure for deciding where to look |
 | Research and Frontier work (`projects/`, `frontier/`) | Open questions, trajectories, and provisional work | Work contexts that remain separate from established evidence |
 
-Wiki and graph are sibling compiled surfaces. The Wiki bridges source material
-and structured navigation; graph edges and Hubs express the evolving knowledge
-structure and make it easier to move through that structure. Factual answers
-resolve back to the preserved source record.
+For an academic comparison, use what the cited guides and knowledge units
+actually cover. Even without a source file, readers can trace a claim to the
+paper and the version of the guide you read. To check a quotation or fill a
+gap, first confirm access to the matching version of the original. Report
+only the passages you actually checked.
 
 ### ASKS and retrieval
 
@@ -443,7 +454,7 @@ maintaining navigation and research contexts, and publishing reusable artifacts.
 | Concern | Retrieval systems commonly provide | Ran-ASKS adds |
 | --- | --- | --- |
 | Finding context | Ranked chunks or records | Persistent Wiki and Graph navigation surfaces |
-| Evidence | Retrieved text and citations | Stable source locators back to preserved records |
+| Evidence | Retrieved text and citations | References to the work, the material read and any original passages checked |
 | Revision | Re-index or regenerate | Explicit, governed interpretation and state updates |
 | Agent work | Request/session execution | Typed handoffs, validators, transactions, and rollback |
 
@@ -884,8 +895,8 @@ python3 paper-artifacts/v0.2.1/verify.py
    plus a deterministic graph plan.
 4. Send every document type through the same transactional graph writer, which
    applies explicit identity, routing, membership, provenance, and lifecycle rules.
-5. Let researchers and agents navigate the compiled structure, then return to
-   source-addressed evidence for factual use.
+5. Follow graph links to relevant explanations. Cite the material you read and
+   check the original when needed and permitted.
 
 In compact form:
 
