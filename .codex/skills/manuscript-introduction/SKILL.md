@@ -5,7 +5,7 @@ description: 基于已有稿件或研究材料，围绕标题、核心科学问�
 
 # 学术论文引言撰写与修改
 
-在 WikiGraph 仓库根目录运行：
+在 ASKS 仓库根目录运行：
 
 ```bash
 python3 .scripts/route.py --capability manuscript-introduction

@@ -136,7 +136,7 @@ def _make_sample(output: Path) -> None:
     connector.line.width = Pt(2)
     label("Synthetic fixture only - no scientific claims or user approval", .7, 6.25, 12, .5, 18, FONTS["latin"], "53647A")
     deck.core_properties.title = "Presentation phase-0 synthetic runtime probe"
-    deck.core_properties.author = "WikiGraph"
+    deck.core_properties.author = "ASKS"
     deck.save(output)
 
 

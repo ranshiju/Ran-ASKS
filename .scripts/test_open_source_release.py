@@ -319,6 +319,11 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as temporary:
         destination = Path(temporary) / "release"
         run("build", str(destination))
+        manifest = release.load_manifest()
+        assert "AGENTS.md" not in release.selected_files(manifest)
+        public_instructions = REPO / "operations/engineering/open-source-assets/AGENTS.md"
+        assert (destination / "AGENTS.md").read_bytes() == public_instructions.read_bytes()
+        assert public_instructions.read_text(encoding="utf-8").startswith("# ASKS ")
         catalog_path = destination / "computing/code-library/graph.yaml"
         assert catalog_path.is_file(), "public scientific-code catalog must be an approved synthetic asset"
         assert catalog_path.read_bytes() == (

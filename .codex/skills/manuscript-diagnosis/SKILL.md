@@ -1,6 +1,6 @@
 ---
 name: manuscript-diagnosis
-description: Diagnose confidential manuscripts stored under a WikiGraph projects/学术服务与个人事务/稿件诊断 subfolder. Use when the user requests 稿件诊断, manuscript assessment, identification of manuscript problems, or evidence-backed improvement recommendations for a manuscript whose target folder names the journal. Discover prior report samples, verify indispensable core literature in WikiGraph, pause for ingestion when required evidence is missing, and draft a diagnosis in the user's established style.
+description: Diagnose confidential manuscripts stored under an ASKS projects/学术服务与个人事务/稿件诊断 subfolder. Use when the user requests 稿件诊断, manuscript assessment, identification of manuscript problems, or evidence-backed improvement recommendations for a manuscript whose target folder names the journal. Discover prior report samples, verify indispensable core literature in ASKS, pause for ingestion when required evidence is missing, and draft a diagnosis in the user's established style.
 ---
 
 # 稿件诊断
@@ -81,7 +81,7 @@ when at least one of these is true:
 
 Do not gate on general background, broad context, or merely useful reading.
 
-For each indispensable paper, query WikiGraph first with an exact title or a
+For each indispensable paper, query ASKS first with an exact title or a
 distinctive title/author fragment:
 
 ```bash
@@ -141,7 +141,7 @@ report separately from confidential comments to the editor. Deliver reports as
 copy-ready UTF-8 plain text by default. Use plain journal names and readable inline
 formulas without Markdown emphasis or TeX delimiters. Default to a new
 `Manuscript_Diagnosis_draft.txt` in the target folder only when the user asked to write
-the report; never overwrite an existing report. Keep internal WikiGraph paths and
+the report; never overwrite an existing report. Keep internal ASKS paths and
 private notes out of the author-facing text.
 
 End with a recommendation supported by the preceding findings and state any

@@ -66,7 +66,7 @@ def locations(root, name, store):
     import workspace_checkpoint as cp
     root = cp.reject_link_components(Path(root).expanduser().absolute())
     if name not in NAMES or not (root / '.scripts').is_dir():
-        raise ValueError('Choose a named runtime in a WikiGraph workspace')
+        raise ValueError('Choose a named runtime in an ASKS workspace')
     store = cp.outside(Path(store).expanduser(), root)
     key = hashlib.sha256(str(root).encode()).hexdigest()[:12]
     return root, root / name, store / ('wikigraph-' + key) / name

@@ -1,4 +1,4 @@
-# WikiRan 代码调用指南
+# ASKS 代码调用指南
 
 > **用途**：供 LLM 在需要运行 `.scripts/` 时按任务定向读取。本文件说明“何时调用、是否写入、最小正确调用、调用后必须做什么”，不替代 `operations/` 的业务规则。
 > **先决条件**：先读 `AGENTS.md`，完成任务识别，并执行 `.scripts/route.py --task <task>`。不得因为本指南给出命令就跳过路由、Schema 或 raw 红线。
@@ -49,12 +49,13 @@
 
 - **何时调用**：每个知识库使用任务开始时；建设任务也调用 `build`。当前对话首次摄入先使用 `--context-warmup --format json` 获取一次性紧凑回执，同一上下文后续摄入不重复。
 - **写入**：否。
-- **作用**：按 task 输出本轮工作上下文所需规范，或按 capability 输出工作上下文内临时组合的能力规范，避免模型凭记忆操作。公共域摄入预热不读取或总结完整规范，而是从工程元图 `ingest.context_warmup` 机械选择 paper/meeting/document profile，应用已声明的 mode 覆盖，绑定本次参数并执行最终 JSON 字符预算；private 不进入该预热。paper update 的预热入口与完整卡均指向已有 Wiki 增量修订；整篇重编译另用 `re_ingest.py --raw`。
+- **作用**：按 task 输出本轮工作上下文所需规范，或按 capability 输出工作上下文内临时组合的能力规范，避免模型凭记忆操作。公共域摄入预热不读取或总结完整规范，而是从工程元图 `ingest.context_warmup` 机械选择 paper/meeting/document profile，应用已声明的 mode 覆盖，绑定本次参数并执行最终 JSON 字符预算；private 不进入该预热。论文、普通文档与会议的 update 预热都指向相同域、来源和模式的增量卡。整篇论文重编译另用 `re_ingest.py --raw`。
 - **运行时语义**：持续工作（工程语义：工作上下文；兼容 state 标识）表示围绕用户目标、跨多次功能执行和会话持续存在且可恢复的工作上下文；当前登记 `workspace`、`research`、`frontier`、`oral_exam`。function 表示有明确输入、目标、输出、副作用和完成条件的操作；一次执行可以跨多次底层调用并支持恢复，管线的执行状态不自动成为持续工作。定义、层次区分与现有清单见 `operations/engineering/adr/007-runtime-function-registry.md` 的“功能与持续工作的定义”及“当前功能与持续工作清单”。Route task、按需 capability、`wg.py`、DSH、CLI 与固定 pipeline 都是 function 的执行绑定，不再各自充当功能目录。`operations/config/function-registry.yaml` 是功能、持续工作类型、调用策略和绑定的管理真理源；工程元图只负责组件责任、影响与验证。覆盖检查通过 AST 静态读取 provider 的 `ToolDefinition.name`，不导入需要可选 PDF/视觉依赖的 provider；真实 API 工具加载仍动态导入并绑定完整策略元数据。
 - **本地扩展（shared/Agent）**：`wg.py extension list/show/run` 经 `.scripts/local_extension.py` 读取受信任安装清单并显式执行；空安装不依赖私人包，发现阶段不导入代码。专用注册、规范、模板、测试及工作实例留在 private，公共目录只登记通用 `system.local_extension`；详见 `operations/LOCAL_EXTENSIONS.md`。
-- **输出顺序**：使用任务仍按工程上下文 → 任务卡 → 执行纪律 → 定向规范输出，ingest 另有模板复用补充。`build` 单独走轻量入口：只把 `graph.yaml` 的 build capability guardrails 渲染为 WikiGraph 方法哲学与信息入口，不展开 required/forbidden 节点清单、经验段或 `shared-conventions.md`/code-guidance 正文。缺陷修复须在首次编辑前明确说明，并以复现、代码路径或反事实建立“症状 → 最早错误状态 → 产生机制 → 责任组件”因果链；默认修复责任组件并在该边界回归。局部特判或补偿仅用于明确的边界外根因、兼容性、迁移或历史数据修复，并须限定适用范围和退出条件。具体影响、契约、模型后端门、同步清单和工具细节由 Agent 在确认目标后通过 `engineering_graph.py impact <target> --verify` 推荐的 locator 按需读取；总提示词不承担工程手册功能。
+- **输出顺序**：使用任务仍按工程上下文 → 任务卡 → 执行纪律 → 定向规范输出，ingest 另有模板复用补充。`build` 单独走轻量入口：只把 `graph.yaml` 的 build capability guardrails 渲染为 ASKS 方法哲学与信息入口，不展开 required/forbidden 节点清单、经验段或 `shared-conventions.md`/code-guidance 正文。缺陷修复须在首次编辑前明确说明，并以复现、代码路径或反事实建立“症状 → 最早错误状态 → 产生机制 → 责任组件”因果链；默认修复责任组件并在该边界回归。局部特判或补偿仅用于明确的边界外根因、兼容性、迁移或历史数据修复，并须限定适用范围和退出条件。具体影响、契约、模型后端门、同步清单和工具细节由 Agent 在确认目标后通过 `engineering_graph.py impact <target> --verify` 推荐的 locator 按需读取；总提示词不承担工程手册功能。
 - **修复历史接续**：build方法卡提供 `operations/engineering/repair-log.md` 短入口；重要缺陷/同类复现按当前工作区 `notes/repairs`（无工作区用 `memory/repairs`）定向检索问题。规范与模板共用，日志不作为新功能、自动审核或全量上下文；实际记录不随通用工程发布。
-- **query 固定上下文去重**：query 的 `start` 卡承载工程上下文、执行纪律、任务边界与经验触发；`evidence`/`continue`/`answer` 仅派发当前阶段规范段，不重复注入这些固定上下文。
+- **摄入完整卡** 仅手动流程或受管任务明确要求时加载。create 每次只接受一个合法阶段。按模式、来源与域定位完整章节，父子节重叠时保留必需子节存在性检查。会议的恢复与诊断须完整可达。教学和商业加载「关系存储」。private 使用本地 Agent 和独立事务，后续阶段沿原事务继续。仅显式 API 后端的旧论文批次可提示 complete-batch。
+- **query 固定上下文去重**：query 的 `start` 卡承载工程上下文、执行纪律、任务边界与经验触发；`evidence`/`continue`/`answer` 仅派发当前阶段规范段，不重复注入这些固定上下文。追溯依据保留 traceability 分类。候选耗尽时按卡片命令读取“第四层：联想定位”，不用追溯意图预判检索失败。
 - **private 主题派发**：`--query-topic auto|general|metaphysics` 与查询意图 profile 独立；auto 仅在 private 按显式命理词命中，宿主根据语境为短句追问选择 metaphysics，并跨阶段传递。命理指引只在 start/answer 加载，其他阶段保留主题标记；公共域拒绝显式 metaphysics。主题只选择提示，不替 Agent 推理或更改存储、后端和取证规则。
 - **查询相似边多轮渐进式召回**：相似边召回按 query 回环轮次渐进式放开（编排层注入，`query_orchestrate.py`）：
   - **第一轮**（`loop_count=0`）：`similar_topk=0`，**完全排除相似边**——纯知识边优先扩散，确定性召回。
@@ -289,15 +290,15 @@ python3 .scripts/playbook_dispatch.py --list
 
 ### 1.1c `.scripts/experience_recall.py`
 
-- **何时调用**：query/ingest/write/build 在 playbook 未命中或出现策略歧义、失败重试、固定路由未覆盖时；playbook 命中时不得调用，除非条目明确允许经验补充。
-- **写入**：否（只读 `memory/experiences/<capability>.md`，不读 raw、不调用 LLM）。
+- **何时调用**：query/ingest/write/build 在策略有歧义、失败重试或固定路由无法决定下一步时；playbook 命中时不得调用，除非条目明确允许经验补充。
+- **写入**：否。recall 只读 `memory/experiences/<capability>.md`，summary 只读标准输入的同域任务 JSONL。均不读 Raw、不调用模型。
 - **最小调用**：
 
 ```bash
 python3 .scripts/experience_recall.py recall --capability query --event start --context "中文人名 英文别名 主题词"
 ```
 
-- **输出**：最多 3 条泛化 pattern，含 advice/boundaries/source_trace 与 `recall_cost`。把实际使用的 pattern id 记入当次任务 trace/log 的 `experience_used` 字段。
+- **输出**：最多 3 条策略，含边界、放弃条件与来源。按 [经验生命周期](../EXPERIENCES.md#审计与生命周期) 区分推荐、采纳和复核。LINT 通过 `python3 .scripts/experience_recall.py summary < academic/wiki/outputs/query-log.jsonl` 只读汇总。
 - **不要**：把经验当事实、规范或回溯来源；不要递归检索经验或用 embedding/网络扩展经验召回。
 
 ### 1.1a `.scripts/engineering_graph.py`
@@ -566,11 +567,11 @@ python3 .scripts/ingest_paper.py --agent-commit <txn-id>             # 复验后
 
 | 当前问题 | 精确指南 |
 |---|---|
-| 书目取证、候选与锁定字段 | `operations/engineering/code-guidance.md#md:wikiran-代码调用指南/2-摄入工作流原料-wiki-图/21c1-论文书目取证与候选目录` |
-| 重开范围、落位接续与现图质量 | `operations/engineering/code-guidance.md#md:wikiran-代码调用指南/2-摄入工作流原料-wiki-图/21c2-修订接续与当前验收` |
-| 初始任务、API接管、阅读和输出格式 | `operations/engineering/code-guidance.md#md:wikiran-代码调用指南/2-摄入工作流原料-wiki-图/21c3-workspace任务与阅读` |
-| 引用、语义校验与局部修订 | `operations/engineering/code-guidance.md#md:wikiran-代码调用指南/2-摄入工作流原料-wiki-图/21c4-证据校验与语义修订` |
-| 批次、成本遥测、性能与收尾 | `operations/engineering/code-guidance.md#md:wikiran-代码调用指南/2-摄入工作流原料-wiki-图/21c5-批次观测与收尾` |
+| 书目取证、候选与锁定字段 | `operations/engineering/code-guidance.md#md:asks-代码调用指南/2-摄入工作流原料-wiki-图/21c1-论文书目取证与候选目录` |
+| 重开范围、落位接续与现图质量 | `operations/engineering/code-guidance.md#md:asks-代码调用指南/2-摄入工作流原料-wiki-图/21c2-修订接续与当前验收` |
+| 初始任务、API接管、阅读和输出格式 | `operations/engineering/code-guidance.md#md:asks-代码调用指南/2-摄入工作流原料-wiki-图/21c3-workspace任务与阅读` |
+| 引用、语义校验与局部修订 | `operations/engineering/code-guidance.md#md:asks-代码调用指南/2-摄入工作流原料-wiki-图/21c4-证据校验与语义修订` |
+| 批次、成本遥测、性能与收尾 | `operations/engineering/code-guidance.md#md:asks-代码调用指南/2-摄入工作流原料-wiki-图/21c5-批次观测与收尾` |
 
 ### 2.1c.1 论文书目取证与候选目录
 
@@ -814,6 +815,8 @@ python3 .scripts/extract_citations.py prefill <paper.md>
 - **后续**：将 JSON 交给 `graph_ingest.py ingest --page ... --citations ...`；复杂格式才走 prefill 后由 LLM 填语义槽。
 
 ### 2.5 图写入：`.scripts/graph_ingest.py`
+
+- **写入异常与回滚** 从打开连接起由 `_cmd_ingest_locked` 管理关闭。归一化、IR、GraphDelta 或校验异常返回外层前必须释放未提交事务，避免异常栈保留连接而阻塞快照恢复。计划预检继续回滚，正式提交边界不变。
 
 - **语义分区恢复（shared）**：`parse_semantic_sections` 对缺失 `概念说明:` 的连续双字段后缀，仅在前缀关系完整、说明逐字唯一覆盖论文概念谓词声明的全部概念且描述超过12非空白字符并含句内标点时恢复内存分区。额外概念、占位值、缺字段、交错关系、多竖线、重复分区和显式说明标题均不猜测。`parse_semantic_text`、`parse_concept_glosses` 与 Agent/API validator 共用此解析；`semantic_slot_diagnostics.format_repairs` 在摄入 state 和 Graph 命令 report 中保留规则与原行号。原文和控制循环不变，无新增模型调用；描述真实性仍由宿主及原证据校验负责。
 - **调用内计算复用（shared）**：`resolve_nodes` 仅在本次同步调用的 context-local memo 中复用名称规范化、组成部分和末尾缩写处理；正常、嵌套及异常退出均恢复作用域，不缓存节点、alias、distinct 裁决或候选向量。`add_knowledge_edges` 在本页 writer 内复用 concept surface 的 ASCII 词边界 pattern，保留原大小写、单字过滤、CJK 原文包含及歧义排除。两处复用均不跨文档保存语义决定，预检与提交仍独立校验。

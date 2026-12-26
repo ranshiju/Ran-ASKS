@@ -130,6 +130,24 @@ def scoped_query(fn):
     return wrapped
 
 
+@scoped_query
+def project_search(query: str, scope: str = "", lead: str = "", topk: str = "5") -> tuple[str, int]:
+    if _QUERY_SCOPE.get() != "public":
+        raise ValueError("projects unavailable in private query")
+    import project_search as ps
+    text = json.dumps(ps.search(query,scope,lead,topk), ensure_ascii=False)
+    return text, _tok(text)
+
+
+@scoped_query
+def project_read(ref: str) -> tuple[str, int]:
+    if _QUERY_SCOPE.get() != "public":
+        raise ValueError("projects unavailable in private query")
+    import project_search as ps
+    text = json.dumps(ps.read(ref), ensure_ascii=False)
+    return text, _tok(text)
+
+
 def _connect():
     return gl.connect(query_db_path(), read_only=True)
 
@@ -1211,6 +1229,8 @@ def knowledge_read(unit_id: str) -> tuple[str, int]:
 
 
 DISPATCH = {
+    "project_search": lambda inp: project_search(inp.get("query",""), inp.get("scope",""), inp.get("lead",""), inp.get("topk","5")),
+    "project_read": lambda inp: project_read(inp.get("ref","")),
     "source_outline": lambda inp: source_outline(inp.get("source_id", ""), inp.get("query", ""), inp.get("start_line", "1"), inp.get("limit", "40"), inp.get("include_sections", False)),
     "knowledge_search": lambda inp: knowledge_search(inp.get("query", ""), inp.get("domain", ""), inp.get("topk", "5"), inp.get("retrieval", "lexical")),
     "knowledge_read": lambda inp: knowledge_read(inp.get("unit_id", "")),

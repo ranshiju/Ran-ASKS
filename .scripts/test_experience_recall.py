@@ -35,6 +35,7 @@ def query_experience_fixture(directory: Path) -> Path:
         "    triggers: [中文人名, 英文别名, 主题]\n"
         "    advice: resolve aliases before topic lookup\n"
         "    boundaries: navigation only\n"
+        "    failure_cases: [ambiguous identity]\n"
         "    source_trace: test-fixture\n"
         "```\n",
         encoding="utf-8",
@@ -65,6 +66,9 @@ def test_query_recall_is_capped_and_scored():
     assert 1 <= len(payload["patterns"]) <= 3
     assert payload["patterns"][0]["id"] == "cross-language-entity-topic"
     assert payload["patterns"][0]["score"] > 0
+    assert payload["patterns"][0]["failure_cases"] == ["ambiguous identity"]
+    assert payload["experience_offered"] == ["cross-language-entity-topic"]
+    assert "experience_used" not in payload
 
 
 def test_event_mismatch_is_not_recalled():
@@ -91,6 +95,26 @@ def test_capability_files_are_bounded():
         assert "status:" in content
 
 
+def test_summary_separates_use_from_outcome():
+    offered = {"experience_offered": ["alias", "alias", "topic"], "experience_used": ["alias"]}
+    rows = [{"query": "confidential"}, offered,
+            {**offered, "experience_outcome": {"alias": "helped"}},
+            {**offered, "experience_outcome": {"alias": "hurt"}},
+            {"experience_offered": [], "experience_used": []}]
+    lines = [json.dumps(row) for row in rows]
+    result = subprocess.run([sys.executable, str(SCRIPT), "summary"], input="\n".join(lines),
+                            text=True, capture_output=True, check=True)
+    assert "confidential" not in result.stdout
+    report = json.loads(result.stdout)
+    assert report["unobserved"] == 1 and report["observed"] == 4
+    assert report["patterns"]["alias"] == dict(offered=3, used=3, helped=1, hurt=1, unverified=1)
+    assert report["patterns"]["topic"]["used"] == 0
+    invalid = ["not-json", "[]", json.dumps({**offered, "experience_used": ["missing"]}),
+               json.dumps({**offered, "experience_outcome": {"topic": "helped"}}),
+               json.dumps({"experience_offered": ["alias"]})]
+    assert MODULE.summarize(invalid) == dict(observed=0, invalid=5, unobserved=0, patterns={})
+
+
 def test_unknown_capability_rejected():
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "recall", "--capability", "unknown"],
@@ -106,5 +130,6 @@ if __name__ == "__main__":
     test_query_recall_is_capped_and_scored()
     test_event_mismatch_is_not_recalled()
     test_capability_files_are_bounded()
+    test_summary_separates_use_from_outcome()
     test_unknown_capability_rejected()
     print("experience recall regression: PASS")

@@ -1,6 +1,6 @@
 # 建设区待办清单
 
-> 用于登记 WikiGraph 工程建设事项。每项待办应写明目标、影响面和验收条件；实施前先运行 `.scripts/engineering_graph.py impact <节点> --verify`。
+> 用于登记 ASKS 工程建设事项。每项待办应写明目标、影响面和验收条件；实施前先运行 `.scripts/engineering_graph.py impact <节点> --verify`。
 
 ## 待办
 

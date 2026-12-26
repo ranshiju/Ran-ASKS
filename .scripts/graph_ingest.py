@@ -21,6 +21,7 @@ import json
 import re
 import datetime
 import sys
+from contextlib import ExitStack
 from functools import wraps
 from pathlib import Path
 from typing import NamedTuple
@@ -2927,6 +2928,13 @@ def _route_paper_from_file(conn, page, page_file):
 
 
 def _cmd_ingest_locked(args):
+    # Early failures may retain the frame via a traceback while the caller
+    # restores a snapshot. Close the writer before handing control back.
+    with ExitStack() as resources:
+        return _ingest_page(args, resources)
+
+
+def _ingest_page(args, resources):
     if getattr(args, "metadata_only", False) and getattr(args, "clean", False):
         raise ValueError("--metadata-only cannot be combined with --clean")
     page = args.page.removesuffix(".md")
@@ -2969,12 +2977,12 @@ def _cmd_ingest_locked(args):
         direct_semantic, direct_glosses = None, None
     structural_relations = _plan_raw_relationship(args, page, fm)
     conn = _connect_for(args)
+    resources.callback(conn.close)
     missing_prerequisites = [
         edge["object"] for edge in prerequisite_edges
         if not gl.node_exists(conn, edge["object"])
     ]
     if missing_prerequisites:
-        conn.close()
         raise ValueError(
             "teaching prerequisite 目标尚未摄入 graph.db: "
             + ", ".join(missing_prerequisites)
@@ -3337,10 +3345,8 @@ def _cmd_ingest_locked(args):
             conn.commit()
     except Exception:
         conn.rollback()
-        conn.close()
         raise
     if getattr(args, "plan_only", False):
-        conn.close()
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return
     # Hub 动力学只局部刷新可重建的“普通节点→聚类于→Hub”边。生命周期
@@ -3381,7 +3387,6 @@ def _cmd_ingest_locked(args):
             report["abbreviation_todo_resolved"] = _r
     except Exception:
         pass
-    conn.close()
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

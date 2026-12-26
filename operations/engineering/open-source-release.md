@@ -6,6 +6,8 @@
 
 ## Boundary
 
+The public checkout is named `ASKS_clean`. Keep its remote at `ranshiju/Ran-ASKS`. Review reusable changes to the root Agent instructions in `operations/engineering/open-source-assets/AGENTS.md`. The publisher reads this asset for the public root and leaves the source workspace’s personal instructions local.
+
 The public release is an engineering template, never a copy of the personal knowledge base. The authoritative allowlist is `open-source-manifest.yaml`; a file not named there is private by default.
 
 The GitHub main repository maintains, publishes and validates the macOS edition only. Public-release and runtime CI run on macOS. Repository-owned skills and resumable work remain portable between capable Agent hosts; this is not a Windows/Linux support commitment. Other operating-system editions belong to their maintainers' repositories and are not release gates here.
@@ -131,17 +133,17 @@ Compare the normalized rendering with the Word export, then move the normalized
 file to the dated path declared by `open-source-manifest.yaml`.
 
 ```bash
-python3 .scripts/open_source_release.py build /path/to/WikiGraph_clean --clean --force
-python3 .scripts/open_source_release.py verify /path/to/WikiGraph_clean
+python3 .scripts/open_source_release.py build /path/to/ASKS_clean --clean --force
+python3 .scripts/open_source_release.py verify /path/to/ASKS_clean
 ```
 
 Direct `build` is a development/preview entry point. It builds and validates a temporary tree before replacing the destination, preserves `.git`, and restores the original destination if installation fails. Production publication uses:
 
 ```bash
-python3 .scripts/open_source_publish.py /path/to/WikiGraph_clean \
+python3 .scripts/open_source_publish.py /path/to/ASKS_clean \
   --expected-remote-url git@github.com:ranshiju/Ran-ASKS.git \
   --message 'feat: release vX.Y.Z ...' --dry-run
-python3 .scripts/open_source_publish.py /path/to/WikiGraph_clean \
+python3 .scripts/open_source_publish.py /path/to/ASKS_clean \
   --expected-remote-url git@github.com:ranshiju/Ran-ASKS.git \
   --message 'feat: release vX.Y.Z ...' --push
 ```

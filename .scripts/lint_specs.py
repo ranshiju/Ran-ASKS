@@ -106,7 +106,17 @@ _SOURCE_FILE_INDEX: list[Path] | None = None
 
 
 def _relative(path: Path) -> str:
-    return path.resolve().relative_to(REPO.resolve()).as_posix()
+    """Keep graph identifiers stable across regular and Drive workspaces."""
+    root = REPO.resolve()
+    rel = path.resolve().relative_to(root)
+    if not rel.parts:
+        return rel.as_posix()
+    # Match only installed top-level aliases of registered prompt roots.
+    for logical in CODE_ROOTS:
+        alias = root / logical.relative_to(REPO).parts[0]
+        if alias.is_symlink() and alias.resolve() == root / rel.parts[0]:
+            return (Path(alias.name) / Path(*rel.parts[1:])).as_posix()
+    return rel.as_posix()
 
 
 def _excluded(path: Path) -> bool:
@@ -917,7 +927,7 @@ def _normalize_requested_paths(paths: list[str] | None) -> set[str] | None:
         candidate = Path(value)
         resolved = candidate.resolve() if candidate.is_absolute() else (REPO / candidate).resolve()
         try:
-            wanted.add(resolved.relative_to(REPO.resolve()).as_posix())
+            wanted.add(_relative(resolved))
         except ValueError as exc:
             raise RuntimeError(f"审计路径必须位于仓库内: {value}") from exc
     return wanted

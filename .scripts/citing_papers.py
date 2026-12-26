@@ -121,7 +121,7 @@ def fetch(url):
     # Only process environment; credentials never enter stored request URLs or diagnostics.
     key = os.environ.get("OPENALEX_API_KEY", "")
     requested = url + ("&" if parsed.query else "?") + urllib.parse.urlencode({"api_key": key}) if key else url
-    request = urllib.request.Request(requested, headers={"User-Agent": "WikiGraph-citing-papers/1.0", "Accept": "application/json"})
+    request = urllib.request.Request(requested, headers={"User-Agent": "ASKS-citing-papers/1.0", "Accept": "application/json"})
     try:
         with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as response:
             data = response.read(MAX_BYTES + 1)

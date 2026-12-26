@@ -113,7 +113,7 @@ def run_demo(workspace: Path = REPO) -> dict:
 
 def render_text(result: dict) -> str:
     return "\n".join([
-        "Ran-ASKS offline provenance demo", "",
+        "ASKS offline provenance demo", "",
         f"Question: {result['question']}",
         f"Graph: {result['navigation']['subject']} --{result['navigation']['predicate']}--> {result['navigation']['object']}",
         f"Wiki: {result['wiki']}",

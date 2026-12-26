@@ -241,6 +241,28 @@ def test_project_prompt_discovery_uses_isolated_fixtures():
             assert [item["path"] for item in remaining] == ["AGENTS.md"]
 
 
+def test_prompt_aliases_preserve_governance_and_scope():
+    import lint_specs as audit
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory).resolve()
+        physical = root / "system-tools"
+        physical.mkdir()
+        (root / ".scripts").symlink_to(physical.name, target_is_directory=True)
+        logical = ".scripts/example.py"
+        (physical / "example.py").write_text("prompt = 'You must check the source document.'")
+        with patch.multiple(audit, REPO=root, CODE_ROOTS=(root / ".scripts",)):
+            assert audit._relative(physical / "example.py") == logical
+            assert audit._normalize_requested_paths([logical, "system-tools/example.py"]) == {logical}
+            assert audit._excluded(physical / "raw/example.py")
+            (physical / "outside").symlink_to(root.parent, target_is_directory=True)
+            try:
+                audit._normalize_requested_paths([".scripts/outside/example.py"])
+            except RuntimeError:
+                pass
+            else:
+                raise AssertionError("external target accepted")
+
+
 def test_trusted_agent_build_profile_skips_semantic_review():
     command = (
         "python3", ".scripts/lint_specs.py",
@@ -462,6 +484,27 @@ def test_task_driven_query_clues_and_audited_feedback():
     assert "回放原查询" in answer["prompt"]
 
 
+def test_query_defers_association_without_losing_evidence_rules():
+    base = ("python3", ".scripts/route.py", "--task", "query", "--format", "json")
+    command = "bash .scripts/read_section.sh operations/QUERY.md '第四层：联想定位'"
+    fallback = run(*shlex.split(command)).stdout
+    assert "联想词只定位" in fallback
+    assert "不外发" in fallback and "## 反哺" not in fallback
+    for stage in ("start", "evidence", "continue", "answer"):
+        d = json.loads(run(*base, "--query", "比较两篇论文并说明依据", "--query-stage", stage).stdout)
+        assert d["profiles"] == ["relation", "traceability"]
+        text = d["prompt"]
+        assert "## 第四层" not in text and "≤500 页" not in text
+        assert "ASKS_QUERY_ACCESS" in text and "document_only" in text
+        if stage in ("start", "evidence"):
+            assert command in text
+            assert "softmax" not in text and "cutoff=50" not in text
+        if stage == "start":
+            assert "remaining_frontier" in text and "truncation_reasons" in text
+        if stage == "answer":
+            assert "experience_offered" in text and "experience_outcome" in text
+
+
 def test_query_stage_dispatch():
     start = json.loads(run(
         "python3", ".scripts/route.py", "--task", "query", "--query", "关系如何", "--format", "json"
@@ -497,6 +540,10 @@ def test_query_stage_dispatch():
     assert "交付步骤" in answer["prompt"]
     assert "三种表述姿态" in answer["prompt"]
     assert "回环规则" not in answer["prompt"]
+
+    for card in (start, evidence, continuation, answer):
+        assert "主动请用户提供或摄入必要文献资料" in card["prompt"]
+        assert "提出文献需求不代表已获摄入授权" in card["prompt"]
 
     for stage_card in (evidence, continuation, answer):
         assert "工程上下文(按元图派发)" not in stage_card["prompt"]
@@ -807,6 +854,8 @@ def test_state_capability_tool_dispatch_is_explicit():
 
     research = run("python3", ".scripts/route.py", "--task", "research").stdout
     assert "research 是持续工作，write 是按需能力" in research
+    assert "主动请用户提供或摄入必要文献资料" in research
+    assert "补读后回到原问题" in research
     assert "--capability write --capability-profile academic" in research
 
     academic_write = run(
@@ -1050,9 +1099,10 @@ def test_ingest_route_guardrails():
     assert "[ingest 后端]" in api_routed.stderr
     assert "LLM=API" in api_routed.stderr
     assert "API 由对应 adapter 执行" in api_routed.stderr
-    batch_routed = run(
-        "python3", ".scripts/route.py", "--task", "ingest", "--subproject", "academic",
-        "--mode", "batch", "--content", "paper",
+    batch_routed = subprocess.run(
+        ["python3", ".scripts/route.py", "--task", "ingest", "--subproject", "academic",
+         "--mode", "batch", "--content", "paper"],
+        cwd=REPO, capture_output=True, text=True, check=True, env=api_env,
     )
     assert "inbox_ingest.py complete-batch" in batch_routed.stderr
     long_document_routed = run(
@@ -1060,6 +1110,64 @@ def test_ingest_route_guardrails():
         "--content", "other", "--stage", "1",
     )
     assert "长文动态颗粒度" in long_document_routed.stdout
+
+
+def test_ingest_cards_match_stage_domain_and_backend():
+    def dispatch(domain, action, *, kind="ordinary", backend="agent", warmup=False, ok=True):
+        command = ["python3", ".scripts/route.py", "--task", "ingest", "--subproject",
+                   domain, "--source-kind", kind]
+        if action in ("update", "batch"):
+            command.extend(["--mode", action])
+        else:
+            command.extend(["--stage", str(action)])
+        if warmup:
+            command.extend(["--context-warmup", "--format", "json"])
+        result = subprocess.run(command, cwd=REPO, text=True, capture_output=True,
+                                env=dict(os.environ, INGEST_BACKEND=backend))
+        assert (result.returncode == 0) == ok, (command, result.stderr)
+        if ok:
+            assert "WARN:" not in result.stderr
+            assert "截断] 完整段" not in result.stdout
+        return result
+
+    for domain in ("teaching", "business"):
+        for action in (2, "update", "batch"):
+            card = dispatch(domain, action).stdout
+            assert card.count("### 关系存储") == 1
+            assert "## 引文节点" not in card and "## 会议更新" not in card
+    for action in (1, 2, 3, "update", "batch"):
+        # The public checkout excludes private/. A required local schema must
+        # fail closed there, with no fallback to a public domain or backend.
+        needs_schema = action != 3 and not (REPO / "private/SCHEMA.md").is_file()
+        card = dispatch("private", action, backend="api", ok=not needs_schema)
+        if needs_schema:
+            assert "private/SCHEMA.md :: 文件不存在" in card.stderr
+        assert "本地 Agent" in card.stdout and "private/graph.db" in card.stdout
+        assert "LLM=API" not in card.stderr and "complete-batch" not in card.stderr
+        assert "独立视觉 API 转写" not in card.stdout
+        if action == "update":
+            assert "private_reingest.py prepare" in card.stdout
+        elif action in (2, 3):
+            assert "private_ingest.py commit" in card.stdout
+            assert "private_ingest.py prepare" not in card.stdout
+        else:
+            assert "private_ingest.py prepare" in card.stdout
+    for kind in ("ordinary", "meeting"):
+        payload = json.loads(dispatch("admin", "update", kind=kind, warmup=True).stdout)
+        command = shlex.split(payload["entrypoint"])
+        assert "--mode" in command and command[command.index("--mode") + 1] == "update"
+        assert command[command.index("--source-kind") + 1] == kind
+        card = run(*command).stdout
+        assert ("repair_meeting_identity.py" in card) == (kind == "meeting")
+        assert ("--repair-companion" in card) == (kind == "ordinary")
+    for stage in (0, 4):
+        assert not dispatch("academic", stage, warmup=stage == 0, ok=False).stdout
+    assert "complete-batch" not in dispatch("academic", "batch").stderr
+    assert "complete-batch" not in dispatch("admin", "batch", backend="api").stderr
+    final = dispatch("admin", 3, kind="meeting").stdout
+    assert "## log.md 格式" in final and "## [YYYY-MM-DD] update" in final
+    assert "受限结构化输出契约" not in final and "会议纪要预处理" not in final
+    assert len(final) < 5000
 
 
 def test_ingest_minimal_domain_dispatch():
@@ -1078,6 +1186,10 @@ def test_ingest_minimal_domain_dispatch():
     ).stdout
     assert has_routed_locator(meeting_stage_one, "operations/INGEST.md", "会议纪要预处理")
     assert "entity-resolution.json" in meeting_stage_one
+    assert "post_commit_projection" in meeting_stage_one
+    assert "## 阶段二" not in meeting_stage_one and "## 通用文档编码" not in meeting_stage_one
+    assert "## 编码阶段最小读取" not in meeting_stage_one
+    assert "区分不了的合并" not in meeting_stage_one
 
     admin_update = run(
         "python3", ".scripts/route.py", "--task", "ingest", "--subproject", "admin",
@@ -1095,6 +1207,9 @@ def test_ingest_minimal_domain_dispatch():
     assert has_routed_locator(academic_stage_two, "operations/INGEST.md", "学术图边关系")
     assert not has_routed_locator(academic_stage_two, "operations/INGEST.md", "会议图边关系")
     assert "谓词由 LLM 选" not in academic_stage_two
+    assert "## 引文节点(citation-only)" in academic_stage_two
+    assert "## auto-merge:引文节点自动吸收" in academic_stage_two
+    assert "跳过 4-9" not in academic_stage_two
 
 
 def test_audited_prompt_currency_regressions():
@@ -1135,7 +1250,7 @@ def test_build_principles_quality_efficiency_and_planning():
 def test_paper_guidance_locators_are_bounded_and_complete():
     import engineering_locator
 
-    prefix = "md:wikiran-代码调用指南/2-摄入工作流原料-wiki-图/"
+    prefix = "md:asks-代码调用指南/2-摄入工作流原料-wiki-图/"
     main_locator = prefix + "21c-代码驱动论文摄入scriptsingestpaperpy"
     bibliography_locator = prefix + "21c1-论文书目取证与候选目录"
     primary = engineering_locator.read_engineering_locator(
@@ -1188,7 +1303,8 @@ def test_use_task_execution_discipline():
         "python3", ".scripts/route.py", "--task", "ingest", "--subproject", "admin",
         "--mode", "update", "--content", "other",
     ).stdout
-    assert has_routed_locator(admin_update, "admin/SCHEMA.md", "graphdb-边写作约束")
+    assert has_routed_locator(admin_update, "admin/SCHEMA.md", "标准-section-结构")
+    assert admin_update.count("### graph.db 边写作约束") == 1
 
     for task in ("lint", "sync", "write", "scan", "inbox", "hub"):
         routed = run("python3", ".scripts/route.py", "--task", task).stdout
@@ -1205,7 +1321,7 @@ def test_use_task_execution_discipline():
     assert supplement not in build
     assert experience_notice not in build
     assert backend_gate not in build
-    assert "[WikiGraph build 方法]" in build
+    assert "[ASKS build 方法]" in build
     agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
     assert "依据事实和目标独立判断，不刻意迎合用户。" in agents
     assert "依据事实和目标独立判断，不刻意迎合用户。" in build
@@ -1303,11 +1419,13 @@ def test_trace_rules():
 if __name__ == "__main__":
     test_focused_prompt_review_task()
     test_project_prompt_discovery_uses_isolated_fixtures()
+    test_prompt_aliases_preserve_governance_and_scope()
     test_trusted_agent_build_profile_skips_semantic_review()
     test_runtime_prompt_surface_boundaries()
     test_incremental_prompt_map_cache()
     test_profiles()
     test_task_driven_query_clues_and_audited_feedback()
+    test_query_defers_association_without_losing_evidence_rules()
     test_query_stage_dispatch()
     test_private_query_uses_shared_stages_and_explicit_local_scope()
     test_private_metaphysics_topic_dispatch_and_followups()
@@ -1328,6 +1446,7 @@ if __name__ == "__main__":
     test_long_document_documentation()
     test_ingest_route_guardrails()
     test_ingest_minimal_domain_dispatch()
+    test_ingest_cards_match_stage_domain_and_backend()
     test_audited_prompt_currency_regressions()
     test_build_principles_quality_efficiency_and_planning()
     test_paper_guidance_locators_are_bounded_and_complete()

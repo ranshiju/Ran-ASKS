@@ -1,4 +1,4 @@
-"""Installed entry package for a Ran-ASKS workspace."""
+"""Installed entry package for an ASKS workspace."""
 
 from importlib.metadata import PackageNotFoundError, version
 

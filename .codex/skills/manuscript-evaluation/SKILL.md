@@ -5,7 +5,7 @@ description: 评估论文的核心科学问题与贡献，逐条分类、给出�
 
 # 论文评估
 
-在 WikiGraph 仓库内使用。遵循 playbook、路由和项目上下文恢复约定，在当前 `research` 工作上下文加载：
+在 ASKS 仓库内使用。遵循 playbook、路由和项目上下文恢复约定，在当前 `research` 工作上下文加载：
 
 ```bash
 python3 .scripts/route.py --capability manuscript-evaluation

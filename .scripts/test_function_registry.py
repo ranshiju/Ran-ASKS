@@ -25,7 +25,8 @@ def test_registry_and_runtime_have_exact_coverage():
     data = registry.load_registry()
     assert registry.validate_registry(data) == []
     assert registry.validate_runtime(data) == []
-    assert len(data["functions"]) == 45
+    assert len(data["functions"]) == 46
+    assert data["functions"]["system.workspace_retention"]["bindings"]["wg"] == ["retention"]
     edition = data["functions"]["knowledge.public_knowledge"]
     assert edition["bindings"]["wg"] == ["public-knowledge"]
     assert edition["backends"] == ["agent", "api"]
@@ -40,13 +41,14 @@ def test_registry_and_runtime_have_exact_coverage():
     assert data["functions"]["artifact.review"]["allowed_callers"] == ["main_agent"]
     assert data["functions"]["artifact.science_exhibit"]["backends"] == ["agent"]
     assert set(data["states"]) == {"workspace", "research", "frontier", "oral_exam"}
-    assert len(registry.observed_dsh_tools()) == 43
+    assert len(registry.observed_dsh_tools()) == 45
     assert registry.observed_dsh_tool_names() == registry.observed_dsh_tools()
 
 
 def test_dsh_tools_receive_canonical_policy_metadata():
     tools = registry.load_dsh_tools()
-    assert len(tools) == 43
+    assert len(tools) == 45
+    assert {"project_search", "project_read"} <= {t.name for t in tools if t.function_id == "knowledge.query"}
     assert all(tool.function_id for tool in tools)
     assert all("api_controller" in tool.allowed_callers for tool in tools)
     assert next(tool for tool in tools if tool.name == "read_raw").function_id == "knowledge.query"

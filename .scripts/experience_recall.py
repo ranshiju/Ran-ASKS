@@ -4,6 +4,7 @@
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 import yaml
@@ -53,6 +54,7 @@ def recall(
         return {
             "capability": capability,
             "patterns": [],
+            "experience_offered": [],
             "reason": "skipped",
             "skipped_reason": "playbook_priority",
             "recall_cost": {"llm_calls": 0, "raw_scans": 0, "files_read": 0},
@@ -87,6 +89,7 @@ def recall(
             "matched_triggers": matched_triggers,
             "advice": pattern.get("advice", ""),
             "boundaries": pattern.get("boundaries", ""),
+            "failure_cases": pattern.get("failure_cases", []),
             "status": pattern.get("status", "experimental"),
             "source_trace": pattern.get("source_trace", ""),
         })
@@ -94,9 +97,51 @@ def recall(
     return {
         "capability": capability,
         "patterns": patterns,
+        "experience_offered": [item["id"] for item in patterns],
         "reason": "matched" if patterns else "no_match",
         "recall_cost": {"llm_calls": 0, "raw_scans": 0, "files_read": 1},
     }
+
+
+def summarize(lines) -> dict:
+    """Count explicit task-level observations without exporting task content."""
+    report = {"unobserved": 0, "invalid": 0, "observed": 0, "patterns": {}}
+    fields = {"experience_offered", "experience_used", "experience_outcome"}
+    for line in lines:
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+            if not isinstance(row, dict):
+                raise ValueError
+            if fields.isdisjoint(row):
+                report["unobserved"] += 1
+                continue
+            offered = row.get("experience_offered")
+            used = row.get("experience_used")
+            outcomes = row.get("experience_outcome", {})
+            if not (isinstance(offered, list) and isinstance(used, list)
+                    and isinstance(outcomes, dict)):
+                raise ValueError
+            if not all(isinstance(k, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,95}", k)
+                       for k in offered + used):
+                raise ValueError
+            if not (outcomes.keys() <= set(used) <= set(offered)):
+                raise ValueError
+            if any(value not in ("helped", "hurt") for value in outcomes.values()):
+                raise ValueError
+        except ValueError:
+            report["invalid"] += 1
+            continue
+        report["observed"] += 1
+        for key in sorted(set(offered)):
+            counts = report["patterns"].setdefault(
+                key, dict(offered=0, used=0, helped=0, hurt=0, unverified=0))
+            counts["offered"] += 1
+            if key in used:
+                counts["used"] += 1
+                counts[outcomes.get(key, "unverified")] += 1
+    return report
 
 
 def main() -> int:
@@ -109,7 +154,12 @@ def main() -> int:
     recall_parser.add_argument("--playbook-hit", action="store_true")
     recall_parser.add_argument("--playbook-allows-experience", action="store_true")
     recall_parser.add_argument("--limit", type=int, default=MAX_LIMIT)
+    sub.add_parser("summary", help="count experience feedback in task JSONL on stdin")
     args = parser.parse_args()
+    if args.cmd == "summary":
+        report = summarize(sys.stdin)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 1 if report["invalid"] else 0
     result = recall(
         capability=args.capability,
         context=args.context,

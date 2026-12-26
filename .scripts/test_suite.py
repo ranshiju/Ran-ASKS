@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run stable Ran-ASKS regression profiles with one command."""
+"""Run stable ASKS regression profiles with one command."""
 from __future__ import annotations
 
 import argparse
@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         summary = report["summary"]
-        print(f"Ran-ASKS {args.profile}: {summary['passed']} passed, {summary['failed']} failed")
+        print(f"ASKS {args.profile}: {summary['passed']} passed, {summary['failed']} failed")
     return 0 if report["status"] == "passed" else 1
 
 

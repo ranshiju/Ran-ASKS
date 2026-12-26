@@ -6,7 +6,7 @@
 
 ```bash
 python3 .scripts/benchmark_ingest_acceptance.py \
-  --root /path/to/WikiGraph \
+  --root /path/to/ASKS \
   --manifest temp/experiment/manifest.json \
   --output temp/experiment/acceptance.json
 python3 .scripts/test_benchmark_ingest_acceptance.py

@@ -192,7 +192,7 @@ def render_png(graph, positions, output, args):
             nx.draw_networkx_nodes(graph,positions,ax=ax,node_color=[COLORS.get(graph.nodes[n]['type'],'#677588') for n in graph],node_size=90)
             nx.draw_networkx_labels(graph,positions,ax=ax,labels={n:graph.nodes[n]['title'] or n for n in graph},font_size=8,font_family=plt.rcParams['font.sans-serif'][0])
         ax.legend(handles=[Line2D([],[],marker='o',linestyle='',color=c,label=t) for t,c in COLORS.items() if any(d['type']==t for _,d in graph.nodes(data=True))])
-        ax.set_title(f'WikiGraph · {len(graph)} nodes · {graph.number_of_edges()} directed edges'+(' · truncated' if graph.graph['selection']['truncated'] else ''))
+        ax.set_title(f'ASKS · {len(graph)} nodes · {graph.number_of_edges()} directed edges'+(' · truncated' if graph.graph['selection']['truncated'] else ''))
         ax.margins(.2);ax.axis('off');fig.tight_layout();fig.savefig(output,bbox_inches='tight')
     finally: plt.close(fig)
 

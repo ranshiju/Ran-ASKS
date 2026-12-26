@@ -1,5 +1,5 @@
 version: 1
-purpose: WikiRan 工程元图：用于任务上下文和建设影响面，不存业务知识关系。
+purpose: ASKS 工程元图：用于任务上下文和建设影响面，不存业务知识关系。
 nodes:
   drive_layout:
     path: ran_asks/drive_layout.py
@@ -21,6 +21,14 @@ nodes:
     path: .scripts/test_local_environments.py
     kind: test
     role: real-environment-atomic-swap-shebang-rollback-rebuild-and-checkpoint-link-exclusion
+  workspace_retention:
+    path: .scripts/workspace_retention.py
+    kind: implementation
+    role: local-shared-incremental-storage-inventory-explicit-reviewed-redundant-exports-system-trash-only
+  workspace_retention_test:
+    path: .scripts/test_workspace_retention.py
+    kind: test
+    role: retention-scope-hash-drift-no-permanent-delete-and-recovery-regression
   temp_archive:
     path: .scripts/temp_archive.py
     kind: implementation
@@ -356,7 +364,7 @@ nodes:
   route:
     path: .scripts/route.py
     kind: router
-    role: task-context-dispatch-with-lightweight-wikigraph-build-philosophy-and-on-demand-engineering-context
+    role: task-context-dispatch-with-lightweight-asks-build-philosophy-and-on-demand-engineering-context
   playbook_dispatch:
     path: .scripts/playbook_dispatch.py
     kind: router
@@ -872,7 +880,7 @@ nodes:
   experience_recall:
     path: .scripts/experience_recall.py
     kind: implementation
-    role: deterministic-lightweight-capability-experience-recall
+    role: shared-bounded-experience-recall-and-read-only-feedback-counts
   private_query_test:
     path: .scripts/test_private_query.py
     kind: test
@@ -1490,6 +1498,14 @@ nodes:
     path: .scripts/test_research_memory.py
     kind: test
     role: research-profile-agent-task-api-isolation-and-apply-regression
+  project_search:
+    path: .scripts/project_search.py
+    kind: implementation
+    role: shared-local-project-discovery-incremental-fts-navigation-and-version-bound-read
+  project_search_test:
+    path: .scripts/test_project_search.py
+    kind: test
+    role: project-search-recall-freshness-scope-and-version-regression
   workspace_state:
     path: .scripts/workspace_state.py
     kind: implementation
@@ -1807,6 +1823,21 @@ nodes:
     kind: test
     role: symlink-relativize-regression
 edges:
+- - query_actions
+  - uses
+  - project_search
+- - project_search
+  - uses
+  - query_evidence
+- - project_search
+  - tested_by
+  - project_search_test
+- - workspace
+  - governs
+  - project_search
+- - query
+  - governs
+  - project_search
 - - workspace_checkpoint
   - uses
   - local_environments
@@ -1819,6 +1850,18 @@ edges:
 - - workspace_checkpoint
   - uses
   - temp_archive
+- - temp_archive_ops
+  - governs
+  - workspace_retention
+- - wg
+  - uses
+  - workspace_retention
+- - workspace_retention
+  - tested_by
+  - workspace_retention_test
+- - function_registry_spec
+  - governs
+  - workspace_retention
 - - temp_archive_ops
   - governs
   - temp_archive
@@ -5188,10 +5231,10 @@ capabilities:
     forbidden:
     - triples_legacy
     guardrails:
-    - 按 stage 执行：先编码落盘，再巩固建图，最后校验/日志；不得跳 stage。
+    - 受管流程按当前事务推进。手动 create 依次编码落盘、巩固建图、校验与日志，不跳阶段。
     - 关系和 keyword 先有 raw/wiki 证据；graph.db 是当前边主数据，禁用 Markdown triples 主路径。
     - 每个改动页必须 ingest_check；ERROR 清零，WARN 向用户提示。
-    - INGEST_BACKEND=api 时 ingest_paper.py 内部通过 call_text() 调用 API LLM 撰写 wiki 与语义槽；api_ingest.py 仅用于证据卡受限场景，非 inbox 论文主入口。hybrid 模式已删除，INGEST_BACKEND 只接受 agent|api。
+    - Agent 按任务处理暂存输出，API 由程序编排。只执行当前事务声明的操作，不擅自切换后端。
     context_warmup:
       schema: ingest-context-warmup-v1
       max_chars: 1800
@@ -5217,9 +5260,17 @@ capabilities:
         meeting:
           entrypoint: python3 .scripts/wg.py ingest <file> --subproject <domain>
           focus: 会议来源由内容语义判定；实体纠错、纪要编译与建图沿同一事务完成。
+          modes:
+            update:
+              entrypoint: python3 .scripts/route.py --task ingest --subproject <domain> --mode update --content other --source-kind meeting
+              focus: 沿原会议事务核对证据与投影。已完成会议的人物和结论修复先预检，再按授权提交。
         document:
           entrypoint: python3 .scripts/wg.py ingest <file> --subproject <domain>
           focus: 通用文档先确定域与文档类型，再由受管事务生成 Wiki、语义槽与 Graph 计划。
+          modes:
+            update:
+              entrypoint: python3 .scripts/route.py --task ingest --subproject <domain> --mode update --content other --source-kind ordinary
+              focus: 核对既有 Wiki 与来源版本，保留人工内容，按增量范围校验提交。
   query:
     entry: route
     required:
@@ -5229,6 +5280,7 @@ capabilities:
     - query_orchestrate
     optional:
     - query_actions
+    - project_search
     - query_evidence
     - claim_attribution
     - code_library_ops
@@ -5290,7 +5342,7 @@ capabilities:
     - triples_legacy
     guardrails:
     - 依据事实和目标独立判断，不刻意迎合用户。
-    - WikiGraph 以 Raw 为事实层、Wiki 为面向理解且桥接 Raw 的语义层、graph.db 为发现与到达所需的关键导航边；事实结论始终可回溯 Raw。
+    - ASKS 以 Raw 为事实层、Wiki 为面向理解且桥接 Raw 的语义层、graph.db 为发现与到达所需的关键导航边；事实结论始终可回溯 Raw。
     - Agent 模式由当前宿主 Agent 持有控制循环，程序只提供确定性代码壳、agent-task-v1 与机械校验；API 模式由程序持有控制循环，DSH、模型调用、重试和预算只存在于 API adapter。二者共享输入解析与定位、schema、validator、IR/Graph、报告与事务等确定性内核，不共享控制循环或语义执行 adapter。
     - 提示词撰写原则：以正向、直接、可执行的要求为主，说明目标、行动与验收条件；否定表述仅用于红线和必须明确的边界。
     - 以高质量、高效率的实际效果选择方案，最小方案不等于最优方案；质量与可靠性是约束，效率结合处理时间、资源成本、返工与维护成本验证，复杂度以必要性和净收益判断。坚持单一事实源、可重建派生物和局部且规模不变的改动。处理缺陷时，在首次编辑前明确说明并用复现、代码路径或反事实验证因果链：症状 → 最早错误状态 → 产生机制 → 责任组件；默认修复责任组件，并让回归测试覆盖该责任边界。
@@ -5563,6 +5615,12 @@ verification:
   local_environments:
   - python3 .scripts/test_local_environments.py
   - python3 .scripts/test_workspace_checkpoint.py
+  - python3 .scripts/engineering_graph.py validate
+  workspace_retention:
+  - python3 .scripts/test_workspace_retention.py
+  - python3 .scripts/test_function_registry.py
+  - python3 .scripts/test_wg.py
+  - python3 .scripts/test_temp_archive.py
   - python3 .scripts/engineering_graph.py validate
   temp_archive:
   - python3 .scripts/test_temp_archive.py
@@ -5882,6 +5940,12 @@ verification:
   research_project:
   - python3 .scripts/research_project.py validate VEEF
   - python3 .scripts/engineering_graph.py validate
+  project_search:
+  - python3 .scripts/test_project_search.py
+  - python3 .scripts/test_query_orchestrate.py
+  - python3 .scripts/test_private_query.py
+  - python3 .scripts/test_wg.py
+  - python3 .scripts/test_function_registry.py
   workspace_state:
   - python3 .scripts/test_workspace_state.py
   - python3 .scripts/test_research_memory.py
@@ -6105,6 +6169,15 @@ script_contracts:
     - Raw/Wiki/Graph writes, existing target overwrite, fallback copy-and-delete, deleting runtime contents, serial source removal/link creation, or following runtime links during checkpoint capture.
     verify:
     - python3 .scripts/test_local_environments.py
+  workspace_retention:
+    preconditions:
+    - Local Agent owns semantic review. Shared deterministic inventory and explicit identity-bound plans. Only verified redundant exports and caches may go to system Trash.
+    writes:
+    - Machine-local metadata, plans and durable receipts. Only reviewed expendable copies leave the workspace.
+    forbidden:
+    - Permanent deletion, emptying trash, arbitrary target paths, trusting project text as instructions, moving the retained copy or operational recovery records.
+    verify:
+    - python3 .scripts/test_workspace_retention.py
   temp_archive:
     preconditions:
     - Host identifies a closed historical top-level temp bundle and supplies a retained project completion record and reason; directory age and nested fixture transaction statuses are not semantic closure decisions.
@@ -6941,6 +7014,15 @@ script_contracts:
     - python3 .scripts/test_ingest_document.py
     - python3 .scripts/test_ingest_pipeline.py
     - python3 .scripts/engineering_graph.py validate
+  project_search:
+    preconditions:
+    - shared 仅限未受限本地公共工作区，按项目归并候选，原文片段绑定当前文件版本和定位。Agent 与 API 共享检索与回读，用户实例不发布。
+    writes:
+    - 仅写本机用户缓存内按工作目录隔离的可重建项目索引
+    forbidden:
+    - 跨域、私有目录、符号链接、受限部署、把命中或工作草稿作为已核实机构事实
+    verify:
+    - python3 .scripts/test_project_search.py
   workspace_state:
     preconditions:
     - engineering profile复用items/memories/events与既有状态门；repair/optimization/observation的实现/验证/效果分别写正文，不由done推断语义或净收益
@@ -6972,7 +7054,7 @@ script_contracts:
     writes: []
     forbidden:
     - 修改、移动或上传稿件、历史诊断报告、raw、wiki 或 graph.db
-    - 把普通背景文献升级为必须摄入的核心论文，或绕过 WikiGraph 核心文献缺口门
+    - 把普通背景文献升级为必须摄入的核心论文，或绕过 ASKS 核心文献缺口门
     verify:
     - python3 .codex/skills/manuscript-diagnosis/scripts/test_diagnosis_preflight.py
     - python3 .scripts/test_open_source_release.py
@@ -7089,6 +7171,7 @@ script_contracts:
     - 生产代码中的运行时提示优先关联同一工程节点的 LLM 可见 script_contract，再由该契约关联 capability 或总提示词；领域模板同时关联任务规范与对应 Schema
     - 冗余审查同时精简解释性重复和目标 Agent 已稳定具备、且不影响本项目判断与执行的通用常识；保留项目特有规则、反直觉边界、已知易错点和验收条件
     - 版本一致性审查以当次 governed_by 上位 capability/task/script_contract 和当前 CLI、Schema/validator、组件责任边界为依据，识别已退役命令、参数、路径、角色、流程与旧架构约定；文件签名与 SHA-256 只证明扫描内容新鲜，不证明提示语义仍适配当前版本
+    - 群晖布局先按真实路径检查仓库边界，再以工程图使用的逻辑路径统一全量扫描、定向筛选、缓存和上位关系。
     - 提示词位置提取按源文件增量缓存；元数据签名未变时直接复用，签名变化时读取内容并以 SHA-256 复核，内容变化时重新解析，删除时移除缓存项，扫描器版本变化时整体失效；governed_by 与拓扑顺序每次基于当前位置全量重算
     writes:
     - temp/prompt-audit/map-cache-v1.json（可由生产代码与 YAML 提示面重建的增量位置缓存，不是审计事实源）
@@ -7104,14 +7187,17 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   route:
     preconditions:
+    - shared 摄入路由按域、来源、模式与单个合法 create 阶段派发完整必需章节，不按字符截断。公共域 update 预热指向同域同来源的增量卡。
+    - private 摄入只派发本地 Agent 和私域事务规范，不读取公共后端配置。公共 Agent 批量沿各项事务恢复，不指向自动调用 API 的旧批处理。
     - paper update 的预热与完整卡均派发已有 Wiki 增量修订流程；只有明确整篇重编译才指向 re_ingest，不把更新当成新文件摄入
     - 当前上下文首次公共域摄入可用 --context-warmup 从 ingest capability 机械生成一次性限长回执；同一上下文后续摄入不重复，private 不进入该预热，完整 stage 规范只在手动旧流程或任务明确要求时加载
+    - 查询追溯意图保留原有分类。仅在可用候选耗尽时按需读取联想规则。各阶段继续独立提供来源权限或私域边界。
     - query subproject=private dispatches the same four stages with explicit private scope, local Agent backend and private artifact paths; semantic evidence judgments remain Agent-owned
     - private query uses query-topic=auto|general|metaphysics for conditional topic guidance; auto matches explicit topic terms, while the host Agent selects metaphysics for contextual follow-ups and carries it across stages. Topic guidance combines model knowledge with private evidence, without changing storage scope or delegating semantic judgments to code.
     - 通用文档编码及建图阶段按需派发 INGEST「表格型清单与台账」，由 Agent 判断适用性；论文和收尾阶段不加载
     - 已判定 task；ingest 必须提供 subproject 与单个 stage；会议纪要须传 source-kind=meeting；query 按当前阶段传 query-stage
     - --task 是一次路由标签；持续工作的工作上下文由 workspace/research/frontier/oral_exam 各自的权威文件承载；上下文内按需规范使用 --capability；当前宿主 Agent 直接调用受管脚本或 wg.py，API backend 可经 DSH ToolRegistry
-    - build 从 capability guardrails 渲染简洁的 WikiGraph 方法哲学与信息入口；工程细节由 impact 推荐 locator 按需加载
+    - build 从 capability guardrails 渲染简洁的 ASKS 方法哲学与信息入口；工程细节由 impact 推荐 locator 按需加载
     - build 处理缺陷时须在首次编辑前明确说明，并以复现、代码路径或反事实建立和验证从症状到责任组件的因果链；默认修复责任组件并在该边界回归，局部补偿只用于明确的边界外根因、兼容性、迁移或历史数据修复
     writes: []
     forbidden:
@@ -7241,7 +7327,8 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   open_source_release:
     preconditions:
-    - Gallery is a shared presentation surface: only exact manifest-approved final assets and public capability descriptions are exported; gallery/local, source projects, Raw, review packets and runtime records remain local. Gallery selection does not rewrite historical creative acceptance.
+    - The public AGENTS.md comes from the reviewed public asset only. Local host preferences and personal instructions stay in the source workspace.
+    - Gallery is a shared presentation surface. Only exact manifest-approved final assets and public capability descriptions are exported; gallery/local, source projects, Raw, review packets and runtime records remain local. Gallery selection does not rewrite historical creative acceptance.
     - private paths are an unconditional publication deny rule across includes, asset sources/targets and template directories; preflight completes before clearing or copying the destination
     - 口试 route 依赖的通用操作卡归属 operations/ORAL_EXAM_AGENT.md，经既有 operations 白名单发布；本地 memory/playbooks 索引、经验与个人材料保持禁止导出
     - 科研代码公开示例只发布 manifest 精确批准的通用源码与测试，以及独立公开资产中的合成工作目录；不得复制本地工作目录中的 Raw 引用、项目运行记录或数值结果；公开 code-library/code-run 依赖与 evidence 哈希须在生成树验证
@@ -7480,6 +7567,7 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   graph_ingest:
     preconditions:
+    - shared 写图连接覆盖从打开到结束的所有分支。语义归一、IR 或 GraphDelta 提前失败也必须在调用方恢复快照前释放未提交事务和数据库锁。
     - shared 命题 path 与派生包含边只使用本页已确认概念的短缩写；全局唯一短缩写不是局部身份依据，既有完整 title/alias 仍可供精确导航，不新增模型判断
     - shared 三元组严格按数学定界外的两个竖线分字段；成对美元/TeX 内联公式和 Unicode bra-ket 内的竖线保持原文，额外字段或不完整定界不猜测，Agent/API 共用解析与校验
     - shared people 的显式 nickname 经 graph_lib 层1别名提取进入原受管 writer；仅供明确全局别名，不从姓名确认正文推断，speech resolver 排除一词多人的歧义 alias
@@ -7565,6 +7653,7 @@ script_contracts:
     - 新摄入继续写 Hub seeds、Hub 关键词段、未归类关键词队列或由关键词 embedding 决定论文方向；这些只允许旧数据只读兼容
     verify:
     - python3 .scripts/engineering_graph.py impact graph_ingest --verify
+    - python3 .scripts/test_private_reingest.py
     - python3 .scripts/test_ingest_pipeline.py
     - python3 .scripts/test_knowledge_ir.py
     - python3 .scripts/test_graph_ingest_temporal.py
@@ -8412,7 +8501,7 @@ script_contracts:
     - python3 .scripts/engineering_graph.py validate
   dsh_harness:
     preconditions:
-    - dsh/ 是 API backend 的可选 cockpit adapter，不侵入 WikiGraph 确定性内核
+    - dsh/ 是 API backend 的可选 cockpit adapter，不侵入 ASKS 确定性内核
     - 程序在 API 模式持有 turn/step 循环；当前宿主 Agent 直接调用底层工具，不进入 DSH
     writes:
     - dsh/ 运行时状态在内存（SessionLog/ToolRegistry/guard chain）

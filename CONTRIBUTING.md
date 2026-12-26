@@ -41,7 +41,7 @@ unless that status has been explicitly granted under `ECOSYSTEM.md`.
 
 ## Contributor licensing
 
-WikiGraph uses a noncommercial public license while reserving separate
+ASKS uses a noncommercial public license while reserving separate
 commercial licensing rights. An external contribution can be merged only
 after its contributor completes the contributor license agreement provided by
 the maintainer. That agreement must permit the project owner to use,

@@ -353,7 +353,7 @@ def render_body(record: dict) -> str:
         lines += [
             "## 本知识库当前回答", "",
             record.get("kb_summary") or "尚未尝试回答。", "",
-            "## 回答范围", "", record.get("coverage_note") or "仅评估当前 WikiGraph。", "",
+            "## 回答范围", "", record.get("coverage_note") or "仅评估当前 ASKS。", "",
             "## 残余缺口", "", _bullets(record.get("residual_gaps")), "",
             "## 保留价值", "", record.get("value_reason") or "待审查。", "",
         ]
@@ -689,7 +689,7 @@ def assessment_schema(value) -> bool:
 
 def assessment_prompt(packet: dict) -> str:
     compact = json.dumps(packet, ensure_ascii=False)[:14000]
-    return f"""你是 Frontier 准入评估器。只能依据给定 WikiGraph 证据包判断本知识库状态，不能把无命中说成科学界未解决。
+    return f"""你是 Frontier 准入评估器。只能依据给定 ASKS 证据包判断本知识库状态，不能把无命中说成科学界未解决。
 输出一个 JSON 对象，字段严格为：
 canonical_question, kb_state(no_evidence/no_answer_found/partial/conflicting/answered), kb_summary,
 residual_gaps(字符串数组), value_reason, academic(布尔), specific(布尔),
@@ -824,7 +824,7 @@ def answer_prompt(packet: dict) -> str:
         "previous_answer": packet.get("previous_answer"),
     }
     compact = json.dumps(compact_packet, ensure_ascii=False)
-    return f"""你是 Frontier 的知识库内回答器。只能依据给定 WikiGraph 证据包回答，不能使用外部知识。
+    return f"""你是 Frontier 的知识库内回答器。只能依据给定 ASKS 证据包回答，不能使用外部知识。
 输出严格 JSON：kb_state(no_evidence/no_answer_found/partial/conflicting/answered), answer,
 supported_claims([{{claim,evidence:[Raw locator]}}]), derived_claims(字符串数组),
 residual_gaps(字符串数组), coverage_note；可附 change={{kind,reason}}，kind 为
@@ -1033,7 +1033,7 @@ def answer_question(root: Path, record_id: str, topk: int = 6, *, no_ai: bool = 
             "answer": "当前知识库未检索到足以回答该问题的证据。",
             "supported_claims": [], "derived_claims": [],
             "residual_gaps": [record.get("question") or record["title"]],
-            "coverage_note": packet.get("coverage", "仅评估当前 WikiGraph。"),
+            "coverage_note": packet.get("coverage", "仅评估当前 ASKS。"),
         }
         return apply_answer(root, record, packet, answer)
     if no_ai:

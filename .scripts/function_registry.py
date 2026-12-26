@@ -548,7 +548,7 @@ def _emit(value: Any, output_format: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="WikiGraph 统一功能注册表")
+    parser = argparse.ArgumentParser(description="ASKS 统一功能注册表")
     sub = parser.add_subparsers(dest="command", required=True)
 
     list_parser = sub.add_parser("list")

@@ -185,7 +185,7 @@ def fetch(url: str) -> str:
                 time.sleep(delay)
             _ARXIV_LAST_REQUEST = time.monotonic()
     request = urllib.request.Request(url, headers={
-        "User-Agent": "WikiGraph-bibliography/1.0 (public metadata lookup)",
+        "User-Agent": "ASKS-bibliography/1.0 (public metadata lookup)",
         "Accept": "application/json, application/atom+xml, text/html, application/x-bibtex, text/plain",
     })
     with urllib.request.build_opener(_NoRedirect).open(request, timeout=TIMEOUT) as response:

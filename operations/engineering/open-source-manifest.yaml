@@ -175,7 +175,6 @@ include:
   - ran_asks/**
   - examples/demo/**
   - examples/providers/**
-  - AGENTS.md
   - .env.example
   - .gitignore
   - .github/workflows/platform-compat.yml
@@ -257,6 +256,7 @@ exclude:
   - "**/*.pyc"
   - "**/*.db"
 public_assets:
+  AGENTS.md: operations/engineering/open-source-assets/AGENTS.md
   computing/code-library/README.md: operations/engineering/open-source-assets/computing/code-library/README.md
   computing/code-library/graph.yaml: operations/engineering/open-source-assets/computing/code-library/graph.yaml
   README.md: operations/engineering/open-source-assets/README.md

@@ -5,7 +5,7 @@ description: 在研究工作区持续撰写或优化论文，基于已有稿件�
 
 # 论文撰写与优化持续工作
 
-在 WikiGraph 仓库内使用，流程的单一维护源是[论文改进规范](../../../operations/research/manuscript-improvement.md)。遵循仓库 playbook、路由与项目上下文恢复约定，保持 `research` 工作上下文。
+在 ASKS 仓库内使用，流程的单一维护源是[论文改进规范](../../../operations/research/manuscript-improvement.md)。遵循仓库 playbook、路由与项目上下文恢复约定，保持 `research` 工作上下文。
 
 - 建立或接续：按专项规范初始化或恢复现有研究工作区，读取当前稿件事项和必要记忆，核对原稿、主稿与候选；先保存当前范围及具体下一步，再推进。
 - 讨论或评估：读取上述规范与论文，给出有依据的建议，不自动改文件。

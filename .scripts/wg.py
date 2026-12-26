@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""wg.py — WikiGraph 横向能力面：跨功能、回合中可调的轻量统一入口。
+"""wg.py — ASKS 横向能力面：跨功能、回合中可调的轻量统一入口。
 
 设计目标（借鉴 DSH 能力面思想，本土化，非运行时插件）：
 - 统一调用面：所有能力同一入口、同一 JSON envelope，agent 记一套约定
@@ -209,6 +209,16 @@ def cmd_read_section(args):
         return envelope("read-section", None, status="error", error=str(exc))
     return envelope("read-section", result,
                     sources=sources, status="ok")
+
+
+def cmd_project_search(args):
+    text, _ = qa.project_search(args.query, args.scope, args.lead, str(args.topk))
+    return envelope("project-search", json.loads(text))
+
+
+def cmd_project_read(args):
+    text, _ = qa.project_read(args.ref)
+    return envelope("project-read", json.loads(text))
 
 
 def cmd_hybrid_recall(args):
@@ -644,6 +654,11 @@ def cmd_oral(args):
     return envelope("oral", result, status="ok" if result.get("ok") else "error", ok=result.get("ok", True))
 
 
+def cmd_retention(args):
+    import workspace_retention
+    return envelope("retention", workspace_retention.command(args.retention_args))
+
+
 def cmd_checkpoint(args):
     """Shared storage CLI; preserve its nonzero failure status."""
     config_args = ["--config", args.checkpoint_config] if args.checkpoint_config else []
@@ -925,7 +940,7 @@ def cmd_extract_data(args):
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(prog="wg.py", description="WikiGraph 能力面")
+    ap = argparse.ArgumentParser(prog="wg.py", description="ASKS 能力面")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("lookup", help="关键词查节点（导航层）")
@@ -1056,10 +1071,25 @@ def build_parser():
     p.add_argument("--tags", default="")
     p.set_defaults(func=cmd_remember)
 
+    p = sub.add_parser("retention", help="工作区盘点、退役清单、系统回收站与内容恢复")
+    p.add_argument("retention_args", nargs=argparse.REMAINDER)
+    p.set_defaults(func=cmd_retention)
+
     p = sub.add_parser("checkpoint", help="群晖外工作副本：保存检查点与校验恢复")
     p.add_argument("--config", dest="checkpoint_config")
     p.add_argument("checkpoint_args", nargs=argparse.REMAINDER)
     p.set_defaults(func=cmd_checkpoint)
+
+    p = sub.add_parser("project-search", help="按项目归并本地材料命中，增量更新导航索引")
+    p.add_argument("query")
+    p.add_argument("--scope", default="", help="projects/ 下的项目或分类")
+    p.add_argument("--lead", default="", help="牵头单位全称，保留待核候选")
+    p.add_argument("--topk", default=5, type=int)
+    p.set_defaults(func=cmd_project_search)
+
+    p = sub.add_parser("project-read", help="按检索结果回读当前版本材料片段")
+    p.add_argument("ref")
+    p.set_defaults(func=cmd_project_read)
 
     p = sub.add_parser("workspace", help="通用持续工作区：事项、记忆与投影")
     p.add_argument("workspace_args", nargs=argparse.REMAINDER,

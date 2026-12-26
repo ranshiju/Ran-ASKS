@@ -1,4 +1,4 @@
-"""tools.py — 将 WikiGraph 能力包装为 DSH 注册工具。
+"""tools.py — 将 ASKS 能力包装为 DSH 注册工具。
 
 DSH capability seam：Service Definition（schema + execute_fn）→ Consumer（agent loop）。
 查询类工具（graph_search/wiki_recall 等）直接调 query_actions 函数；
@@ -57,7 +57,7 @@ def _qa_call(action: str, input_: dict) -> str:
 # ============ 工具定义 ============
 
 def build_tools() -> list[ToolDefinition]:
-    """构建所有 WikiGraph 能力工具。"""
+    """构建所有 ASKS 能力工具。"""
     tools = [
         ToolDefinition(
             name="graph_search",
@@ -222,6 +222,19 @@ def build_tools() -> list[ToolDefinition]:
             execute_fn=lambda args: _qa_call("admin_recall",
                 {"query": args.get("query", ""), "topk": args.get("topk", "8"),
                  "include_deprecated": args.get("include_deprecated", False)}),
+        ),
+        ToolDefinition(
+            name="project_search",
+            description="本地项目导航；scope 限分类或目录，lead 传牵头单位全称，未知角色仅作线索",
+            input_schema={"type":"object", "properties":{k:{"type":"string"} for k in
+                          ("query","scope","lead","topk")}, "required":["query"]},
+            execute_fn=lambda args: _qa_call("project_search", args),
+        ),
+        ToolDefinition(
+            name="project_read",
+            description="用 project_search 给出的 ref 回读版本匹配的项目材料片段",
+            input_schema={"type":"object","properties":{"ref":{"type":"string"}},"required":["ref"]},
+            execute_fn=lambda args: _qa_call("project_read", args),
         ),
         ToolDefinition(
             name="wiki_recall",

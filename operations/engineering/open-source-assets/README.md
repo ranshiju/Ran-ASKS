@@ -68,7 +68,23 @@ Each answer identifies its sources and flags details that still need checking.
 *Blue and orange represent two papers. The curves are illustrative.*
 [View the diagram as SVG](docs/assets/ASKS-overview-en.svg)
 
-## What's new in v0.35.1
+## What's new in v0.36.0
+
+“Which proposal did we submit, and what changed since the draft?” Use
+`python3 .scripts/wg.py project-search 'proposal topic year'` to find local
+project files. Open a returned reference with `python3 .scripts/wg.py project-read '<ref>'`.
+Check the date, version and author’s role before quoting a passage.
+[Project search](operations/QUERY.md) runs locally and the template includes no live projects.
+
+To review duplicate exports, start with `python3 .scripts/wg.py retention scan`.
+The scan leaves files in place. Review the retained copy and its dependencies
+before [planning a move to the system Trash](operations/TEMP_RETENTION.md#retention).
+
+The [ingestion workflow](operations/INGEST.md) now keeps meeting recovery
+instructions intact and sends corrections to the update workflow. Graph
+validation failures release the writer before snapshot recovery.
+
+### Overview in v0.35.1
 
 The overview above shows how to use the knowledge you have already organized.
 The [compilation diagram](#why-knowledge-compilation) shows how ASKS builds it.
@@ -1056,10 +1072,9 @@ ingested Raw record in place. The main task specifications live under
 | `inbox/` | Local intake boundary for authorized source material |
 | `slide-library/` | Reusable slide reconstruction and composition workspace |
 
-ASKS is the complete scientific knowledge system described in the paper.
-`WikiGraph` remains an engineering name in some internal paths and documents,
-reflecting the central role of the scientific knowledge graph within that
-system.
+ASKS (Agent-Native Scientific Knowledge System) is the system described in the paper.
+`Ran-ASKS` is the name of this GitHub repository. Existing installations may
+retain `WikiGraph` in storage paths for compatibility.
 
 ## Validation
 

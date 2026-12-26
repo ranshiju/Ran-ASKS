@@ -12,10 +12,10 @@ USAGE_INSTRUCTIONS = {
 _ROLES = {name: "navigation" for name in (
     "graph_search", "graph_neighbors", "graph_relations", "graph_hub_of", "node_resolve",
     "semantic_search", "hub_route", "hub_inspect", "admin_recall",
-    "wiki_recall", "hybrid_recall", "source_search", "source_outline", "knowledge_search",
+    "project_search", "wiki_recall", "hybrid_recall", "source_search", "source_outline", "knowledge_search",
     "lookup", "neighbors", "relations", "hub_of", "resolve", "abbr", "recall",
 )}
-_ROLES.update(read_section="navigation", wiki_context="navigation", read_raw="source_material", knowledge_read="knowledge", ku_read="knowledge",
+_ROLES.update(project_read="source_material", read_section="navigation", wiki_context="navigation", read_raw="source_material", knowledge_read="knowledge", ku_read="knowledge",
               ku_search="navigation", calculate="result", answer="result")
 
 

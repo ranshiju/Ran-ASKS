@@ -1,4 +1,4 @@
-# WikiRan 工程全景手册
+# ASKS 工程全景手册
 
 > **目标**：只读本手册后，能建立系统的全局心智模型、掌握真理源裁决顺序与数据模型；实际执行时仍须按任务调用 `.scripts/route.py` 读取最新规范，运行脚本时按任务定向读取同目录的 `code-guidance.md`。
 > **按需读取协议**：日常任务不应整读本手册。`route.py` 会从 `operations/engineering/graph.yaml` 派发短工程上下文包和不可跳过的任务卡；任务卡先于长规范执行。建设改动先用 `.scripts/engineering_graph.py impact <节点> --verify` 查询单目标影响；审查一组实际改动时改用 `impact --files/--working-tree/--staged/--base --verify`，并处理 `partial`、未注册路径、截断量和 direct/related 验证差异。需要运行高风险脚本时再用 `contract <节点>` 获取短 I/O 契约。只有元图未覆盖的复杂问题才回到本手册或 `code-guidance.md`；未覆盖不等于无影响，必须显式补查。
@@ -8,7 +8,7 @@
 
 ## 0. 一分钟心智模型
 
-WikiRan 是一个**文件型、跨域、可回溯的知识库**。其主链路是：
+ASKS 是一个**文件型、跨域、可回溯的知识库**。其主链路是：
 
 ```text
 不可变 raw 原料

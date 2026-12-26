@@ -111,19 +111,39 @@ class PrivateReingestTests(unittest.TestCase):
         self.assertFalse((self.root / 'cross-domain/embeddings.db').exists())
 
     def test_commit_rejects_page_self_edge_and_rolls_back(self):
-        result = pr.prepare(self.page, "self-edge")
-        workspace = self.root / result["workspace"]
-        (workspace / "candidate.md").write_text(CANDIDATE, encoding="utf-8")
+        # A bare title may resolve to a distinct entity. Use the canonical page.
+        self._assert_graph_failure_rolls_back(self.page, "自环三元组")
+
+    def test_invalid_endpoint_releases_writer_before_restore(self):
+        self._assert_graph_failure_rolls_back("本文件", "unresolved page endpoint")
+
+    def _assert_graph_failure_rolls_back(self, endpoint, reason):
+        txn, workspace = self.prepare_candidate("rollback")
         (workspace / "semantic.txt").write_text(
-            "三元组:\n  本文件|来源|Synthetic private record\n", encoding="utf-8")
-        pr.validate(result["transaction_id"])
-        before_wiki = digest(self.wiki)
-        with self.assertRaises(ValueError):
-            pr.commit(result["transaction_id"])
-        self.assertEqual(digest(self.wiki), before_wiki)
+            f"三元组:\n  本文件|来源|{endpoint}\n", encoding="utf-8")
+        pr.validate(txn)
+        protected = (self.wiki, self.raw, self.public)
+        before = {path: digest(path) for path in protected}
+        restore = gl.restore_graph
+        released = []
+
+        def check_restore(snapshot, destination):
+            # Fail promptly if the failed writer still holds its transaction.
+            with sqlite3.connect(destination, timeout=0) as probe:
+                probe.execute("BEGIN IMMEDIATE")
+                probe.rollback()
+            released.append(True)
+            restore(snapshot, destination)
+
+        with patch.object(gl, "restore_graph", side_effect=check_restore):
+            with self.assertRaisesRegex(ValueError, reason):
+                pr.commit(txn)
+        self.assertEqual(released, [True])
+        self.assertEqual(before, {path: digest(path) for path in protected})
+        self.assertFalse((self.root / "private/wiki/log.md").exists())
         with gl.connect(self.private, read_only=True) as conn:
-            self.assertIsNone(conn.execute("SELECT 1 FROM edges WHERE subject=? AND object=?",
-                                           (self.page, self.page)).fetchone())
+            self.assertIsNone(conn.execute("SELECT 1 FROM nodes WHERE path=?", (self.page,)).fetchone())
+            self.assertIsNone(conn.execute("SELECT 1 FROM edges").fetchone())
 
     def test_unicode_page_names_get_safe_private_workspaces(self):
         page = "private/wiki/metaphysics/貔貅部.md"

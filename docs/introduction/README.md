@@ -12,7 +12,13 @@ text coverage and rendering. Earlier releases retained the original Word layout
 and appended updates; those statements below describe their historical editions.
 The repository does not rely on GitHub's PDF previewer.
 
-## Current edition: v0.35.1 / 当前版本
+## Current edition: v0.36.0 / 当前版本
+
+The December 26 edition shows how to check which draft was submitted, update a guide and review duplicate exports. Project search covers local material available to the user. No project files or retention records are bundled.
+
+2026 年 12 月 26 日版介绍如何核对提交版本、增量修订导读和检查重复导出文件。检索范围限于用户有权访问的本地材料。公开版不含个人项目或留存记录。
+
+## v0.35.1
 
 The December 23 edition illustrates how to compare two papers, trace a conclusion to a guide and decide when to consult the original. The diagram appears in both the Markdown and PDF editions.
 

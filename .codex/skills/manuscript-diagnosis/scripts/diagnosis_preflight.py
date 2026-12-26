@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only discovery for a WikiGraph manuscript-diagnosis workspace."""
+"""Read-only discovery for an ASKS manuscript-diagnosis workspace."""
 
 from __future__ import annotations
 

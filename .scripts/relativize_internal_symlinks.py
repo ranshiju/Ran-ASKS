@@ -148,7 +148,7 @@ def main() -> int:
 
     root = project_root(args.root)
     if not (root / "AGENTS.md").is_file():
-        parser.error(f"not a WikiRan project root: {root}")
+        parser.error(f"not an ASKS project root: {root}")
 
     if args.materialize_link:
         if not args.source_file or not args.expected_sha256:

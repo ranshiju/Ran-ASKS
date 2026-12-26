@@ -1,7 +1,7 @@
-# WikiGraph configuration
+# ASKS configuration
 # Configure optional external roots locally; never commit personal paths.
 version: '1.0'
-project_name: WikiGraph
+project_name: ASKS
 
 synology_roots:
   # - /path/to/SynologyDrive

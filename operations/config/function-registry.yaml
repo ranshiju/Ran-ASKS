@@ -1,7 +1,7 @@
 schema: function-registry-v1
 version: 1
 purpose: >-
-  WikiGraph 运行时功能目录。统一管理用户功能、Agent 工具、固定管线、持续工作管理操作与 API worker；
+  ASKS 运行时功能目录。统一管理用户功能、Agent 工具、固定管线、持续工作管理操作与 API worker；
   不保存具体工作上下文，不替代工程元图，也不把固定管线改造成动态 DSH 工作流。
 
 adapters:
@@ -43,6 +43,20 @@ states:
     route_tasks: [frontier]
 
 functions:
+  system.workspace_retention:
+    title: 工作区留存与回收
+    summary: 盘点目录增量、核验临时副本和项目依据、按清单移入系统回收站并支持内容恢复。
+    kind: tool
+    audience: [user, agent]
+    control_owners: [host_agent, code]
+    allowed_callers: [main_agent]
+    backends: [agent]
+    effects: [read, temp, project, state]
+    maturity: preview
+    bindings:
+      wg: [retention]
+      cli: [.scripts/workspace_retention.py]
+
   system.workspace_checkpoint:
     title: 工作区检查点与换机接续
     summary: 静止窗口保存完整工作状态到私有 restic 仓库，按哈希校验恢复到新目录；保留 Git 与在途任务，拒绝旧起点覆盖。
@@ -136,7 +150,7 @@ functions:
     maturity: stable
     bindings:
       route_tasks: [query]
-      wg: [lookup, neighbors, relations, hub-of, abbr, read-section, hybrid-recall, source-search, source-outline, ku-search, ku-read, read-raw]
+      wg: [project-search, project-read, lookup, neighbors, relations, hub-of, abbr, read-section, hybrid-recall, source-search, source-outline, ku-search, ku-read, read-raw]
       dsh:
         - graph_search
         - graph_neighbors
@@ -153,6 +167,8 @@ functions:
         - hybrid_recall
         - admin_recall
         - wiki_recall
+        - project_search
+        - project_read
       cli: [.scripts/query_graph.py, .scripts/query_actions.py]
 
   knowledge.lint:

@@ -64,7 +64,7 @@ python3 .scripts/workspace_checkpoint.py --config ~/WikiGraphData/<本轮>/reade
 这个方案以每次重新捕获、压缩和全量传输换取单包独立恢复及固定同步文件数；不是只上传变化内容。程序仍支持增量，但此部署默认不使用。可再生temp按已批准留存边界清理；在途任务、无法确认可再生的唯一输入及接续状态不能仅因目录名temp而排除。工作目录整体迁出后，这些小文件也在群晖外，仅有效保留项进入完整包。
 
 
-本功能适用于多台电脑轮流工作、同一时间只有一台写入的情形。完整 WikiGraph 工作区放在 Drive 同步范围外（例如 `~/WikiGraph`）；restic 库保留本机或直连 NAS；使用现有 Drive 通道时，只同步封存增量包及选定成品。`operations/SYNC.md` 仍是知识一致性对账，和本功能不同。
+本功能适用于多台电脑轮流工作、同一时间只有一台写入的情形。完整 ASKS 工作区放在 Drive 同步范围外（例如 `~/ASKS`）；restic 库保留本机或直连 NAS；使用现有 Drive 通道时，只同步封存增量包及选定成品。`operations/SYNC.md` 仍是知识一致性对账，和本功能不同。
 
 ## 依赖与入口
 
@@ -92,7 +92,7 @@ python3 .scripts/workspace_checkpoint.py \
 python3 .scripts/wg.py checkpoint save --quiescent
 python3 .scripts/wg.py checkpoint list
 python3 .scripts/wg.py checkpoint status
-python3 .scripts/wg.py checkpoint restore --snapshot latest --target ~/WikiGraph-next
+python3 .scripts/wg.py checkpoint restore --snapshot latest --target ~/ASKS-next
 ```
 
 `--quiescent` 是调用者确认写入已停的执行前提，工具不能自动暂停所有宿主或其他电脑。保存先做独立暂存和源前后元数据比对，再向 restic 备份；成功才推进本机起点。复制及哈希校验需要扫描和本机 I/O，当前版本每次重新暂存，并非零成本增量捕获；网络传输由 restic 去重。
@@ -143,7 +143,7 @@ python3 .scripts/wg.py checkpoint --config ~/WikiGraphData/checkpoints-local/con
 ```bash
 python3 .scripts/workspace_checkpoint.py --config ~/WikiGraphData/checkpoints-local/config.json configure --repository ~/WikiGraphData/checkpoint-repository --password-file ~/WikiGraphData/keys/checkpoint-password --workspace-id wikigraph --defer-connect
 python3 .scripts/workspace_checkpoint.py --config ~/WikiGraphData/checkpoints-local/config.json import-pack --directory ~/SynologyDrive/WikiGraph-Checkpoints
-python3 .scripts/workspace_checkpoint.py --config ~/WikiGraphData/checkpoints-local/config.json restore --target ~/WikiGraph-next
+python3 .scripts/workspace_checkpoint.py --config ~/WikiGraphData/checkpoints-local/config.json restore --target ~/ASKS-next
 ```
 
 接续用相同 `workspace-id`、同一条封包链和原仓库口令；不要 `--init` 一个新的库来接续。双方完成修改后均保存、封包；切回旧电脑先 `import-pack` 再恢复到新目录。已有副本和未交接修改保留，不覆盖。此功能不做分叉合并。

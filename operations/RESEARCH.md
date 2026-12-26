@@ -18,6 +18,12 @@
 - **research 是持续工作，write 是按需能力**：研究笔记和论文文稿仍属于本项持续工作；真正开始起草、改写或润色时，在当前工作上下文内调用 academic write profile，不切换研究上下文。正式公文/讲稿可从顶层直接调用通用 write profile。
 - **不路由 build**：改 `.scripts/` 或 `operations/` 是建设，走 build。
 
+## 学术讨论中的文献需求
+
+从提出猜想到解释实验，随时可按[逐来源使用原文](QUERY.md#逐来源使用原文)主动请用户提供或摄入必要文献资料。先查已有材料和知识库，说明缺哪份材料的哪一部分、它会影响哪项判断。区分文献中已有的结论与仍需自己证明或实验检验的猜想，继续不依赖缺失材料的工作。
+
+跨回合时在原研究事项中保留待核问题、已读范围与接续位置，避免重复索要。实际摄入沿用已有授权和受管流程。补读后回到原问题，记录哪些判断得到支持、需要修正或仍未解决。稿件工作沿用[文献需求与摄入后接续](research/manuscript-improvement.md#文献需求与摄入后接续)。
+
 ## 进入研究项目
 
 agent 进入研究项目时的第一步是**恢复上下文**。存在 `workspace.yaml` 时使用通用入口：
@@ -104,7 +110,7 @@ python3 .scripts/route.py --capability write --capability-profile academic
 - `wg.py abbr <term>` — 缩写解析
 
 **研究前沿 Frontier**（独立于事实层，完整契约见 `operations/FRONTIER.md`）：
-- `wg.py frontier ask "<学术问题>"` — 先查 WikiGraph、查重并建立单一 Question Page，同时尝试库内回答；弱模型不可用时保留 captured/pending
+- `wg.py frontier ask "<学术问题>"` — 先查 ASKS、查重并建立单一 Question Page，同时尝试库内回答；弱模型不可用时保留 captured/pending
 - `wg.py frontier answer <ID>` — 用当前 Graph→Wiki→Raw 证据重新尝试回答 Question Page
 - `wg.py frontier list` / `show <ID>` / `search <term>` — 检索 Question 与 Trajectory
 - `wg.py frontier add-entry <ID> ...` — 追加部分答案、残余缺口、思路或验证记录

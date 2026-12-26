@@ -1355,7 +1355,7 @@ def _build_presentation(page_models: list[dict[str, Any]], output: Path) -> dict
             object_counts[item["kind"]] += 1
     presentation.core_properties.title = "Editable visual reconstruction"
     presentation.core_properties.subject = "Native PowerPoint objects reconstructed from image/PDF"
-    presentation.core_properties.author = "WikiGraph visual reconstruction"
+    presentation.core_properties.author = "ASKS visual reconstruction"
     output.parent.mkdir(parents=True, exist_ok=True)
     presentation.save(output)
     with zipfile.ZipFile(output) as archive:

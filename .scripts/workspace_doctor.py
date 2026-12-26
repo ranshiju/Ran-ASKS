@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only, offline readiness checks for a Ran-ASKS workspace."""
+"""Read-only, offline readiness checks for an ASKS workspace."""
 from __future__ import annotations
 
 import argparse
@@ -131,7 +131,7 @@ def diagnose(workspace: Path, profile: str = "core") -> dict:
 
 def render_text(report: dict) -> str:
     marks = {"pass": "OK", "warn": "WARN", "error": "ERROR"}
-    lines = [f"Ran-ASKS {report['version'] or 'unknown'}", f"Profile: {report['profile']}", ""]
+    lines = [f"ASKS {report['version'] or 'unknown'}", f"Profile: {report['profile']}", ""]
     for check in report["checks"]:
         lines.append(f"[{marks[check['status']]}] {check['name']}: {check['detail']}")
     summary = report["summary"]

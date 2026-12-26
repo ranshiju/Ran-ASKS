@@ -42,7 +42,7 @@ def find_workspace(explicit: str | Path | None = None, *, cwd: Path | None = Non
         if is_workspace(resolved):
             return resolved
     target = str(candidates[0]) if candidates else str(cwd or Path.cwd())
-    raise ValueError(f"not a Ran-ASKS workspace: {target}")
+    raise ValueError(f"not an ASKS workspace: {target}")
 
 
 def parse_global_args(argv: list[str]) -> tuple[str | None, list[str]]:

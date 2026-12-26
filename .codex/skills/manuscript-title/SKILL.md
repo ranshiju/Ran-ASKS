@@ -5,7 +5,7 @@ description: 根据核心科学问题、科学贡献及全文内容拟定、优�
 
 # 论文标题拟定
 
-在 WikiGraph 仓库根目录运行：
+在 ASKS 仓库根目录运行：
 
 ```bash
 python3 .scripts/route.py --capability manuscript-title

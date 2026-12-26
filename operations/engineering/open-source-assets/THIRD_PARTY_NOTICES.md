@@ -38,6 +38,7 @@ The relationship labels mean:
 | Project | Relationship | Current boundary |
 | --- | --- | --- |
 | [Open Code Review](https://github.com/alibaba/open-code-review) | Evaluated review tool | Delegation mode was evaluated for engineering-code review, but is not installed or integrated. The manually governed engineering graph remains the review-scope authority; a future read-only pilot would require measured incremental findings and explicit inclusion of tests. |
+| [QMD](https://github.com/tobi/qmd), [Recoll](https://www.recoll.org/usermanual/usermanual.html) and [ripgrep](https://github.com/BurntSushi/ripgrep) | Design references | Local project search draws on collection filtering, CJK bigrams and directory pruning. No code or runtime from these projects is bundled. |
 | [Cordis](https://github.com/cordiverse/cordis) | Architectural context | The original TypeScript runtime was reviewed in relation to DSH. It is not a Ran-ASKS dependency; the released cockpit is implemented in Python. |
 | [Leiden](https://github.com/vtraag/leidenalg) | Future-method reference | Community detection was considered for future knowledge-structure analysis. It is not used by the current released system. |
 

@@ -65,7 +65,7 @@ def good_answer(**overrides):
         }],
         "derived_claims": ["现有证据不足以判断该上界是否可饱和。"],
         "residual_gaps": ["上界是否可饱和"],
-        "coverage_note": "仅检查当前 WikiGraph 命中的论文。",
+        "coverage_note": "仅检查当前 ASKS 命中的论文。",
     }
     value.update(overrides)
     return value

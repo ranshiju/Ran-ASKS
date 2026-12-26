@@ -5,7 +5,7 @@ description: 围绕论文标题、核心科学问题与贡献，综合稿件和�
 
 # 论文背景与动机构建
 
-在 WikiGraph 仓库根目录运行：
+在 ASKS 仓库根目录运行：
 
 ```bash
 python3 .scripts/route.py --capability manuscript-motivation

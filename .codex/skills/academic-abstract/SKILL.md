@@ -5,7 +5,7 @@ description: 撰写、修改或评估学术论文摘要，支持逐词逐句审�
 
 # 学术论文摘要撰写与修改
 
-在 WikiGraph 仓库内使用。方法规范的单一维护源是[学术摘要规范](../../../operations/research/academic-abstract.md)，不把当前论文数字或历史候选摘要复制成模板。
+在 ASKS 仓库内使用。方法规范的单一维护源是[学术摘要规范](../../../operations/research/academic-abstract.md)，不把当前论文数字或历史候选摘要复制成模板。
 
 ## 入口
 

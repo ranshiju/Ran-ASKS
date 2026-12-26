@@ -1,4 +1,4 @@
-"""ingest_tools.py — 将 WikiGraph 摄入能力包装为 DSH 注册工具。
+"""ingest_tools.py — 将 ASKS 摄入能力包装为 DSH 注册工具。
 
 DSH ingest capability seam：ToolDefinition(schema + execute_fn) → Consumer(ingest loop)。
 所有工具只经子进程调用底层摄入脚本，保持 quiet JSON、独立事务与返回码分支；

@@ -7,6 +7,27 @@ manifests and checksums.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-26
+
+### Version decision / 版本判断
+
+- MINOR: Add local project search, passage reading and workspace retention tools while preserving existing workflows and data formats.
+- MINOR（中文）：新增本地项目检索、片段回读和工作区留存工具，兼容既有工作流程与数据格式。
+
+### Highlights
+
+- Find earlier work with `project-search` and reopen a matching passage with `project-read`. Check the file version before relying on a draft.
+- Review workspace growth and plan the removal of redundant copies. The retention tool checks the retained copy and sends approved items to the system Trash.
+- Ingestion now dispatches complete instructions by domain and stage. Failed graph writes release their database connection before snapshot recovery. Experience reports distinguish recommendations from confirmed outcomes.
+- Public checkouts use dedicated Agent instructions. Local preferences and project records stay in the source workspace.
+
+### 主要更新
+
+- 用 `project-search` 查找以往的项目材料，用 `project-read` 回读对应片段，核对文件版本和依据。
+- 新增工作区增量盘点和副本留存计划。核对保留副本后，可按清单将冗余文件移入系统回收站。
+- 摄入按领域和阶段派发完整说明，写图失败时先释放数据库连接再恢复快照。经验报告区分推荐、采用和已确认的效果。
+- 公开版使用独立的智能体指令，个人偏好和实际项目记录保留在本地。
+
 ## [0.35.1] - 2026-12-23
 
 ### Version decision / 版本判断
@@ -1130,5 +1151,7 @@ manifests and checksums.
 
 [0.35.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.35.0
 
-[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.35.1...HEAD
 [0.35.1]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.35.1
+
+[Unreleased]: https://github.com/ranshiju/Ran-ASKS/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/ranshiju/Ran-ASKS/releases/tag/v0.36.0

@@ -5,7 +5,7 @@ description: 凝练或核验论文核心科学问题，兼顾科学性、概念�
 
 # 论文核心科学问题凝练
 
-在 WikiGraph 仓库根目录运行：
+在 ASKS 仓库根目录运行：
 
 ```bash
 python3 .scripts/route.py --capability manuscript-question

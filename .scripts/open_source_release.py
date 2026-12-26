@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and verify the manifest-governed public WikiGraph release."""
+"""Build and verify the manifest-governed public ASKS release."""
 from __future__ import annotations
 
 import argparse

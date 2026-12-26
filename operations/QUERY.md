@@ -14,6 +14,8 @@ Wiki 回执中 `attribution=document_only` 表示只读到有书目归属的论�
 
 有 `ASKS_QUERY_ACCESS` 时仅走受管查询工具和获准入口。禁止探测受限路径、直接搜索原文、使用旧索引、其他缓存、历史会话或远程回取补齐。后文所有下钻、联想、回环和兜底均受此约束。详见[部署与回执](engineering/unified-retrieval.md#conditional-access)。
 
+**学术讨论中的文献需求**。先区分尚未读到、材料缺失和问题本身未决。已有获准材料能回答时直接补读。任何阶段发现关键判断仍缺文献依据，可主动请用户提供或摄入必要文献资料，说明待核实的主张、影响和最少所需内容（如某版附录的推导）。能确认出处时附题名、DOI 或稳定链接。合并同一需求，继续可独立回答的部分。提出文献需求不代表已获摄入授权。已获授权时按受管流程摄入，无需重复询问。补读后说明原判断是否改变。
+
 ## 从已有 API 会话接续
 
 已知会话 ID 时，宿主可先运行 `python3 .scripts/query_orchestrate.py inspect --session <sid>`，读取原问题、预算/停止记录、槽位差集、候选入口与已读目录；需要正文用 `--result N`（从1开始），需要最后一次API循环返回值用 `--final`。默认目录不展开全部正文；旧会话缺少最终返回值时保留缺失，不反推答案。
@@ -36,6 +38,8 @@ Wiki 回执中 `attribution=document_only` 表示只读到有书目归属的论�
 ---
 
 ## 轻量检索策略（start 前置）
+
+涉及以往工作、申报、合作分工、讨论取舍或交付文件时，先用 `python3 .scripts/wg.py project-search '实体 主题 年份'` 发现本地项目。可加 `--scope '分类/子目录'` 和明确的 `--lead '牵头单位全称'`。按问题并查 Wiki、Source 等。仅限未受限的本地公共查询。命中按项目归并，别名、预览、unverified 和角色未知仅作线索。核对双方角色、项目与课题、草稿与提交版。用 `python3 .scripts/wg.py project-read '<ref>'` 回读 matches 或 fields 的 read_input，按返回文件和位置标明版本。缺少证明时保留候选和缺口。项目文件记录工作过程，机构事实和学术主张仍按原规则核验。详见 [工作区检索](WORKSPACE.md#project-search)。
 
 在 `query-stage start` 后、首轮定位前，先判断查询是否已有明确固定策略。若没有，必须先制定 3–5 项轻量检索策略；若属于直达题或已命中高频场景前置路由，可跳过，但须在查询 trace 中记录跳过理由。
 
@@ -124,7 +128,7 @@ private 及其他指定域保持原 Wiki/Graph 范围，不读取 academic Sourc
 >
 > **硬约束(图只导航，Wiki 桥接 Raw)**:Graph 先定位相关 Wiki page；语义执行主体读取相关 Wiki section，需复核时沿该节 `raw_citations`/脚注精确读取获准的 Raw。若边填写了 locator，可直接用它缩短路径；边没有 locator 是合法状态，不触发错误或警告。`来源` 边用于取得对应 Raw 文档包。图只回答“有关联什么”，事实归属须有已读依据。
 >
-> **第四层联想触发条件改"图查询无命中"**(图盲区突破层),边界不变(只定位不回答,网络≠raw)。
+> 图无命中时先查目录与获准的正文检索。候选耗尽后才按需联想。
 >
 > **反哺**:query 只识别并记录知识缺口，不直接写 wiki 或 graph.db；经用户授权后，另起 `ingest update` 由既有校验流程编译入库。详见下方「反哺（缺口记录 → ingest update）」段。
 
@@ -242,55 +246,23 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 
 - 关键词命中 → 直接读取匹配到的 wiki 页面
 - 如果涉及高频主题（青梧/班子会/量子信息/十五五等）→ 读取对应 Hub 页面获取聚合视图（Hub 召回走图 `hub_of <page>`，结构性关联）
-- **缩写回查**：缩写已并入 aliases 表（v4），图 search 覆盖；若 search 无命中且查询词像缩写，联想层兜底
-- 如果未命中 → 进入第二层
+- 缩写也可命中别名。若未命中，优先核对名称、目录及可用正文线索。已知相关实体时沿关系查找。
 
 ## 第二层：关系检索（图 neighbors/relations）
 
-> graph.db 是关系边唯一源(不再从 md Core Triples 段派生),ingest 增量加边。关系边是导航定位器，不是最终事实答案。
+图边与 Hub 成员只提供候选。用现有图查询工具从已定位节点出发，核对端点身份、谓词、方向和版本。
 
-当问题涉及实体间关系时（如"哪些论文用了某方法""某作者与谁合作""某方法属于哪个领域"），用图查询（`query_graph.py`）：
-
-- 关联召回 BFS：`neighbors <node> --depth 2`（沿 edges 遍历,按 confidence 排序,可 `--top-k` 限预算）
-- 按谓词过滤：`relations <node> --predicate "提出方法"`（查特定关系类型,predicate 为开放集）
-- **命中 hub 节点**：沿 hub↔page 边拿成员清单（不读 hub 正文；见 idea-deltas 4.5/4.7）。成员数 > cutoff=50【初始工程参数】 时走概率采样（见下）
-
-**三层筛（v3,2026-07-25,候选管理；2026-07-27 修订：确定性优先）**：BFS 后候选分层削减,避免对全量采样浪费
-
-> **确定性优先原则**：首轮走确定性 top-k（按 confidence + 度数排序），结果可复现；证据不足时才启动概率采样（embedding softmax 温度）。概率采样记录每次命中/漏掉原因（采样日志），便于调试漏召回。真实查询数据积累后,再调温度和采样策略。
-- **层1 · 谓词/谓词族硬过滤（程序,机械,近零成本）**：已知完整谓词时用 `relations --predicate` 精确过滤；按关系类别遍历时使用 `--families` 或 `--profile`
-  - `--predicate` 在 SQLite 中使用精确相等，不做前缀匹配。若需覆盖带括号变体，省略该参数，以 `operations/config/graph-schema.yaml` 登记的 predicate family 缩小范围，再按返回谓词的 base predicate 判断
-  - 合作查询不使用已退役的 `合作者` 边：先取人物的 `作者` 边定位共同论文/专利，再从这些 junction node 的 `作者` 边得到共同作者
-  - 命中预定义表 → 程序硬筛；命中不了（新谓词/混合 query）→ LLM 现判谓词集（B 兜底）
-- **分支判断（层1 后候选数 vs cutoff=50【初始工程参数】）**：
-  - **候选 ≤ cutoff**：直接进步骤 3c 下钻（不走层2 embedding、不走层3 LLM 确认——谓词过滤已够准,省 token 省 LLM 调用）
-  - **候选 > cutoff**：走层2 + 层3（如下）
-- **层2 · embedding 采样（程序,仅候选 > cutoff 时触发）**：
-  - 节点名 embedding 余弦相似度 → top-50 截断 → softmax(温度 T) → 不重复采样 top-k
-  - top-k 动态：按 evidence state 6 分量（C_slot/C_evidence/C_consistency 低→k 大广采,高→k 小精筛）+ 预算 联合定
-  - 多轮可回采：visited 集合去重,没采中的下轮 CONTINUE 时从剩余里采
-  - embedding 模型：`embedding-3`（复用项目 `.env`）；节点名向量预算缓存按规范化 endpoint + model 隔离，query 向量缓存使用 LRU 500 + TTL 7 天【初始工程参数】
-- **层3 · LLM 确认 + 下钻指令合一（仅层2 采样后触发,小集合不跑）**：拿到采样候选（节点名+谓词）,LLM 一次性完成两件事,不分两步：
-  1. **语义确认**：判断"这真是合作关系吗",筛掉误采
-  2. **下钻指令**：对确认的候选直接给下钻指令（读哪个 raw、重点读哪段）
-  - 输出结构化: `[{"node":"...", "read_raw":true, "focus":"作者行/方法段/..."}]`,程序解析后执行读 raw
-  - 好处:LLM 状态连续（确认时已理解候选语义,同轮给下钻指令,不切换上下文）+ 省一次 LLM 调用（确认+下钻指令合一）
-  - **与小集合路径的分工**：小集合（≤cutoff）下钻是程序机械读 Navigation（无 LLM 介入,省）；大集合（>cutoff）下钻是 LLM 指挥读（有 LLM 介入,准）——两条路径各自最优,不强求对称
-
-问题类型路由：论文方法对比 → `relations --predicate 提出方法/对比方法`；师生关系 → `relations --predicate 指导` 或关系族遍历；合作关系 → `人 → 作者 → 论文/专利 ← 作者 ← 人` 的 junction 路径；agent 记忆/五策略相关 → search 定位实体后 neighbors；RAG/检索/自适应探索相关 → 同上。
-
-- 图返回的边可能带 `source`/`locator`，也可能为空；locator 是可选的局部读取捷径。
-- **硬约束**：图边是导航关系而非事实答案。优先读取相邻 Wiki 的目标 section，按需沿该节 Raw 脚注下钻；边 locator 存在时可直接精确读取。
-- **Raw 下钻**：论文只读 MinerU `paper.md`；通用文档优先读可原生 locate 的来源，否则读同 stem Markdown companion；非论文且有文本层 PDF 可读取页码 locator。
-- 如果命中 → 按 Wiki section → Raw locator 路径核验并综合回答
-- 如果未命中 → 进入第三层
+- `neighbors <node> --depth 2` 沿邻接关系扩展。`relations` 的 `--predicate` 在 SQLite 中使用精确相等，例如 `--predicate "提出方法"`。需要括号变体或整组关系时，改用 `--families` 或 `--profile`，再核对返回的实际谓词。
+- 合作关系沿“人 → 作者 → 论文/专利 ← 作者 ← 人”核对，不使用已退役的合作者边。师生关系按指导方向核对。Hub 用成员边定位具体页面。
+- 首轮按工具的确定性顺序选择相关候选。可用 `--top-k` 限制输出。检查工具返回的 `truncated`、`truncation_reasons` 和 `remaining_frontier`（如有），区分遍历未完与输出截断。有限结果不能证明已穷尽。若缺口具体，缩小关系范围或沿尚未访问的相关节点继续。
+- 命中后读取 Wiki 目标小节，按实际覆盖范围引用。边上的 locator 是可选捷径。需核原文时逐来源检查权限与版本，仅通过获准入口读取。关系未命中时查子项目目录。
 
 ## 第三层：子项目索引
 
 读取对应子项目的 `wiki/index.md` 定位相关页面。
 
 - academic 的会议纪要可用"按主题快查"表格加速
-- 如果仍未命中 → 告知用户知识库中暂无相关内容
+- 仍无候选时检查可用的正文检索，再按需读“第四层：联想定位”。
 
 ## 混合查询规则
 
@@ -302,29 +274,15 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 
 并行的是两种表示的候选召回，不是 Graph 内部的依赖步骤。融合后先读 semantic address，按需沿该节脚注核验 Raw。
 
-## 第四层：联想层（LLM 参数化知识 + 网络，2026-07-25 v3 合并）
+## 第四层：联想定位
 
-> **触发条件**：图搜索入口与关系导航均无可行动命中，且子项目页面目录也无法提供候选。典型场景：用户问的细节术语未进入图的定位字段或关系网络，如"AKLT 态与 FCS 的关系"这类细节词。
-> **定位**：当前规模（≤500 页）的轻量语义层，用 LLM 参数化知识替代 embedding 做语义匹配。与「embedding 语义检索」(远期第五层) 的关系：联想层是当前可用的可解释语义层，embedding 是规模化后的黑盒兜底。
-> **最高硬规则**：联想只负责"去哪找"(定位 raw)，不负责"是什么"(事实)。答案引用已读产物或获准原文，缺口如实标明，不用联想或网络结果编答案。
+仅在图、关系导航、页面目录和可用的正文检索都找不到可行动候选时使用。联想词只定位，不作事实依据。权限不足时如实说明，禁止换入口绕过。
 
-### 执行流程
+1. 从具体缺口选择别名、译名或上位概念。例如 AKLT 可尝试 MPS 或 finitely correlated states。歧义未解且 playbook 允许时，可运行 `python3 .scripts/experience_recall.py recall --capability query --event deadend --context "<线索摘要>"`。私域仅本机处理。
+2. 优先用少量新词重查获准的库内入口，核对同名候选。只有公共问题缺少术语且允许联网时才可用公开信息补充检索词。private、受限查询及保密内容不外发。
+3. 有候选就回到 evidence 读取相应正文。没有新线索则按实际覆盖回答，说明缺口。将实际尝试的词和命中情况简记在已有日志的 `association` 或 `probe` 中。
 
-联想来源合一：capability experience（最多 2-3 条泛化 pattern）+ LLM 参数化知识（训练习得，非本库）+ 网络（可用时补强）。先运行 `.scripts/experience_recall.py recall --capability query --event deadend --context "<查询线索摘要>"`，再由 LLM 参数化知识联想 3-5 词;若对术语陌生(参数化盲区)且网络可用,先网络检索获取术语上下文,再基于网络结果生成联想词。**显式列出召回的经验 ID、联想词及理由**(可审计)。
-   - 例：问"AKLT 态与 FCS 的关系" → 联想 [MPS（AKLT 是知名 MPS）、finitely correlated states、parent Hamiltonian、注入性]，理由"AKLT/FCS 是 MPS 理论历史源头"
-   - **硬约束**：网络结果 ≠ raw，不可追溯，**绝对不可作为事实来源或引用**；网络只用于"帮 LLM 想出更好的联想词"，离事实隔两层（网络→联想词→raw grep→raw 行号→事实），不可短路
-
-1. **grep raw 定位**：用联想词对候选论文 raw 做**分级 grep**——候选集优先由联想词中的上位概念在 index 定位（子项目/主题目录），逐级扩大子集范围；**全库逐篇 grep 计数排序仅作最后兜底,非默认**（大规模时效率代价高）
-2. **定向截取**：命中论文按「section 读取」grep 行号+段截取（禁止头部切片），拿 raw 行号
-
-### 边界与约束
-
-- **联想只定位不回答**：联想词仅用于获准范围内的定位，答案须有已读出处
-- **联想依赖参数化知识，有盲区**：LLM 未学过的术语（如 2026 年新概念）联想不出，网络检索不可用时直接诚实说找不到；非结构化保证
-- **联想词限量**：3-5 个最相关，过度联想增 grep 噪声
-- **可审计**：联想词及理由记入 query-log 的 association 字段，供 LINT 审计联想→命中路径是否合理
-
-### 反哺（缺口记录 → ingest update）
+## 反哺（缺口记录 → ingest update）
 
 > **时机与边界**：query 完成回答后记录使用反馈与候选缺口，不直接写 wiki、graph.db 或 raw。用户目标已明确包含反哺或知识修复时，按已有授权另起 `ingest update`；普通查询不自动授权更新。由更新流程修改 Wiki，并把 Wiki、Raw 文档包节点及 `Wiki → 来源 → Raw` 与导航关系增量写入 graph.db。
 >
@@ -350,16 +308,10 @@ private 是标准 query 的存储范围，不是另一套问答方法。共用 `
 ## embedding 应用(v3,2026-07-25 局部引入)
 
 **已引入（局部）**：embedding 用于节点/Hub description 的语义候选、身份门控和 Hub 路由；Source另有显式可选的正文混合检索（见下）；`hybrid_recall` 只将其候选排名作为一路 rank 信号。
-- 模型：`embedding-3`（复用项目 `.env`，dim=2048，中英混排）
-- 节点名 embedding 预算缓存(graph.db `embeddings` 表,ingest 时算)+ query 向量缓存(LRU 500 + TTL 7 天【初始工程参数】)
-- 采样:节点名 + query 向量余弦 → 两阶段(top-k cutoff 截断 + softmax 温度 T)→ 不重复采样
+向量检索按实际配置与可用覆盖执行。图查询的输出上限不触发向量采样。
 
 **Source正文语义检索（可选）**：已有source_id时先限定范围，source_search显式传retrieval="hybrid"可在预建Source向量与词汇两路召回后读取Raw；默认lexical不联网。vector_channel披露当前覆盖与失败，缺向量不自动建库，不能以partial认定完整召回。向量窗口仍指回原片段及阅读建议，不生成Wiki/KU或图边，知识整理仍按需。构建与维护见[Source契约](engineering/source-first-ingestion.md#可选正文向量与既有产物的结合)。Wiki section capsule保持即时派生。KU可另用`knowledge_search(..., retrieval="hybrid")`或`wg.py ku-search --retrieval hybrid`补充现有Statement语义发现；默认词汇、Question原生路径与Raw核验要求保持，见[KU契约](engineering/knowledge-units.md#可选-statement-语义发现)。
-- 触发判据(满足任一):漏召率上升(月度 >10% 进第三层未命中)/ 规模临界(页面 >500 且图检索召回率下降)
-- 引入形态:作第五层兜底,不替代图路由,召回仍需锚点定位 + raw 回溯
-
-**联想层与局部 embedding 的关系**:联想层(第四层,LLM 参数化知识 + 网络)是"图全 miss"时的语义兜底;局部 embedding 是"图有候选但多"时的采样优化。两者不冲突,各管各场景。
-
+按授权、索引覆盖和实际召回缺口选择检索方式。缺少向量时沿用词汇与图检索，候选排序不证明内容已读。仅当缺少可行动候选时才考虑联想。
 
 ## 证据状态与动作协议(v3,2026-07-20,GPT 修正重构)
 
@@ -533,32 +485,21 @@ LLM 据此判:来源是否足够、权威是否适合、时间是否匹配、标
    | 争议 | "是否一致/冲突/矛盾/分歧" | 全画像 + 槽完整性(LLM 自检清单) | 多源 | +证据状态与动作协议(含种子模板) |
    | 权威判断 | "什么类型/什么来源/哪个层级/谁发布/什么状态" | source_types(source_type 识别,程序供给客观可校验) | 单源 | +证据状态与动作协议 |
 
-   **局部读取规则**:判完类型后按"按需读细则"列用 read_section.sh 读对应 section,不必读全文。简单事实只读本执行步骤即可回答
+   按问题选择上表细则，简单事实直接定位并按已读内容回答。追溯依据时保留文献、版本和限制条件，区分文献陈述与本次推断。
 
-2. **廉价经验探测**(机械,近零 token):对问题术语跑 sub-second grep,返回 hit/miss **事实**(非参数猜测,消除答案泄漏)。结果入 query-log `probe` 字段
+2. **定位候选**：用 `query_graph.py search <term>` 查实体及别名，按需用 `neighbors` 或 `relations` 查关系。用子项目目录与允许的混合检索补充。记录实际命中和空结果到 `probe`。禁止全库 Raw grep 或遍历文件猜测答案。仅记录的 `knowledge_gap` 不参与检索，默认过滤已废弃内容，查历史版本时例外。
 
-   | 探测 | 命令 | 双功能 |
-   |---|---|---|
-   | 图搜索入口 | `query_graph.py search <term>` | 定位实体/页(查 nodes 的 title/aliases 等字段) |
-   | 关系枚举 | `query_graph.py neighbors/relations <node>` | 枚举关联节点/关系集(BFS,见第二层) |
-   | 实验回退 | `grep <term> triples-<域>.md`(仅实验脚本/历史材料) | 在图盲区时辅助定位，不作为生产主路径 |
-
-   **探测边界**:生产探测以图(nodes/edges)为主,triples markdown 仅作实验回退。均非遍历型 O(N)。**禁止全库 raw 内容 grep**(内容层定位属步骤 3b/3c 分级 grep)与 **禁止 `rg --files` 全库遍历**(节点定位用图 search)。遍历型 O(N) 用图消灭,非拆分
-
-   **已编译反哺读取**:经 `ingest update` 校验并写入 graph.db 的稳定关系，会在本步 `search`/`neighbors` 中被读取；仅记录的 `knowledge_gap` 候选不参与检索。**默认过滤 status:deprecated**(用户问历史版本时例外)
+   有候选转 evidence。所有可用入口落空时才读 `bash .scripts/read_section.sh operations/QUERY.md '第四层：联想定位'`，联想只提供检索词。权限受限时不得换入口补取。
 
 ## 证据下钻步骤
 
 **来源与论证分层**：Raw 可证明某来源写了什么，不自动证明该说法正确。分别识别用户事实、原始文献、现代整理、历史分析及本次推断；方法或适用条件有争议时，沿已定位来源回溯相关原文。整理表不冒充原文，转录完整性与作者归属未核实时保留限制。程序校验路径和 locator，语义执行主体判断来源质量与论证是否成立。
 
-3. **渐进分派**(双重审计控深度,见步骤 4):据步骤 2 探测结果渐进检索,每级证据够就停。**目标是组装相关文件集(非找单个文件)**,集大小由步骤 1 单/多源标志决定
+3. **按证据缺口读取**。证据足够时停止。
 
-   - **3a 三层筛**(见第二层「三层筛」):层1 谓词过滤 → 分支判断(≤cutoff 直接下钻 / >cutoff 采样+LLM 确认下钻指令)。route 字段记谓词过滤/采样/确认路径(审计防答案泄漏)
-    - **3b 下钻执行**(据 3a 路径分支):
-      - **小集合路径(候选 ≤ cutoff)**:程序机械读——按候选节点下钻,读 wiki 页 `Navigation` 判相关,相关读 `Content`,raw 源 grep 定位行号截取(禁头部切片);实际证据文本可来自原件的精确 locator 或同源 Markdown companion，引用仍可指向程序确认的原始 Raw 文件；**论文只读 MinerU md，不把 PDF 正文送入模型**
-     - **大集合路径(候选 > cutoff)**:程序按 LLM 在层3 给的下钻指令(`[{node, read_raw, focus}]`)执行读 raw——LLM 已确认相关并指定读哪段,程序直接读指定 raw 的指定段
-     - **降级 Raw 分级 grep**(产物不充分且原文允许检索时):优先从 Wiki `sources`/`raw_citations` 或 `来源` 边取得 Raw 文档包；可选边 locator 存在时直接使用。来源不足时才分级 grep 逐级扩大，禁默认全库（先已知子集 → 联想限定子集：子项目 raw 目录 / 时间范围 → 逐级扩大，每级命中即停）
-   - **3c 联想层**(步骤 2 全 miss 时升级,capability experience + LLM + 网络合一):先运行 `experience_recall.py recall --capability query --event deadend` 获取最多 2-3 条泛化 pattern→参数化联想 3-5 词(+理由);参数化盲区且网络可用时,网络检索补强联想词→grep raw 定位→定向截取。**联想只定位不回答,必须有已读依据**。**硬约束**:网络只帮想联想词,离事实隔两层,绝不可作事实来源。详见「第四层:联想层」
+   - **3a 筛选**：按已探测的主体、谓词、来源和版本缩小候选，在 `route` 记录选择依据与截断情况。候选多时先看相关性和未覆盖条件，不凭数量推断相关性。
+   - **3b 读取**：用 Navigation 定位，读取 Wiki 小节或 Content。产物足够时按已读范围作答。确需核验时逐来源检查权限和版本，按获准的 Raw locator 定向读取。论文正文使用受管 Markdown，通用文档按回执保留原件身份。
+   - **3c 候选耗尽**：确认图、目录和可用正文检索均落空后，按需读 `bash .scripts/read_section.sh operations/QUERY.md '第四层：联想定位'`。联想词只定位。禁止绕过权限。
 
 ## 续查与停止步骤
 
@@ -597,7 +538,7 @@ LLM 据此判:来源是否足够、权威是否适合、时间是否匹配、标
 
 6. **回答后反哺判断**：按「反哺（缺口记录 → ingest update）」将使用困难记入既有日志，仅将经 Raw 核实、可复用的事实或导航缺口记入 `knowledge_gap`，不以关键词出现触发写入。候选注明来源 locator、目标页面和预期发现路径；摄入解析或归属缺陷先修责任组件。query 不直接写 wiki 或 graph.db；已有授权时另起 `ingest update` 修复确认数据，校验后回放原查询，检查正确召回及 Wiki→Raw 可达性；普通查询只记录候选。
 
-7. **查询日志**(v4,2026-07-23 动态检索流程落地):查询完成后追加一行 JSONL 到 `academic/wiki/outputs/query-log.jsonl`(或对应子项目 `*/outputs/`),字段对齐 testbed `trace-format.md`:
+7. **查询日志**。查询完成后沿当前子项目原有日志追加 JSONL，私域仅写 `private/outputs/query-log.jsonl`。调用过经验召回时，合并其 `experience_offered`，用 `experience_used` 数组只记实际采纳的 ID。确有复核依据时才在 `experience_outcome` 按 ID 标注 `helped` 或 `hurt`，依据记入已有审计字段。未调用不填。
    - 必填:`ts`(时间戳)、`query`(查询)、`pages_read`、`evidence_profile`(程序供给的原始证据事实)、`stop_reason`(sufficient/no_actionable_candidate/budget_exhausted/loop_limit/tool_failure/model_error；model_error用于API模型调用或决策输出失败，不表示证据不足或已完成回答)、`decision`(回答/停止)、`tokens_est`/`tokens_actual`、`loop_count`
    - **v4 新增(动态流程审计)**:`probe`(步骤 2 探测结果,hit/miss 事实)、`route`(步骤 3a 排序信号+分派路径,审计路由是否信号驱动防答案泄漏)、`routing_cost`(步骤 2+3a 开销,近零 token,与 retrieval_cost 分列)、`answer_completeness_audit`(步骤 4 ②回答完全性审计结果,LLM 判)
    - **保留程序侧**:`evidence_profile`(source_presence/source_types/version_status/conflict_markers,客观事实)、`required_disclosures`(证据不足提示)、`loop_count`(程序计,非 LLM 自报)、`slot_checklist`/`covered_slots`/`slot_gaps`(v5:含种子模板开局+增量修正轨迹)、`slot_updates`(v5 新增,每轮 SLOT_UPDATE/NO_CHANGE 记录)、`answer_audit_flags`(v5 新增,程序锚定的答案审计 flag:槽位关键词缺失/姿态不一致)、`knowledge_gap`(反哺候选记录；实际落盘由后续 ingest update 另行审计)

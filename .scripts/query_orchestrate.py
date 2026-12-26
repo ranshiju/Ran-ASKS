@@ -53,14 +53,14 @@ def _similar_topk_for_round(loop_count: int) -> int:
 
 # DSH cockpit stage guard: API 模式下按查询阶段约束允许的动作
 # start=只许发现类(graph_search/recall/neighbors),evidence/continue=许 read_section,answer=不许再读
-_DISCOVERY = {"graph_search", "node_resolve", "semantic_search",
+_DISCOVERY = {"project_search", "graph_search", "node_resolve", "semantic_search",
                "graph_neighbors", "graph_relations", "graph_hub_of",
                "admin_recall", "wiki_recall", "hybrid_recall", "source_search", "source_outline", "knowledge_search"}
-_RETAINED_ACTIONS = {"read_raw", "knowledge_read", "read_section", "wiki_context", "calculate"}
+_RETAINED_ACTIONS = {"project_read", "read_raw", "knowledge_read", "read_section", "wiki_context", "calculate"}
 STAGE_ACTIONS = {
     "start": _DISCOVERY,
-    "evidence": _DISCOVERY | {"read_section", "wiki_context", "read_raw", "knowledge_read", "read_ref", "calculate"},
-    "continue": _DISCOVERY | {"read_section", "wiki_context", "read_raw", "knowledge_read", "read_ref", "calculate"},
+    "evidence": _DISCOVERY | {"project_read", "read_section", "wiki_context", "read_raw", "knowledge_read", "read_ref", "calculate"},
+    "continue": _DISCOVERY | {"project_read", "read_section", "wiki_context", "read_raw", "knowledge_read", "read_ref", "calculate"},
     "answer": set(),
 }
 
@@ -83,6 +83,8 @@ _ACTION_SIGS: dict[str, list[tuple[str, str]]] = {
         ("node_resolve", actions.node_resolve),
         ("semantic_search", actions.semantic_search),
         ("admin_recall", actions.admin_recall),
+        ("project_search", actions.project_search),
+        ("project_read", actions.project_read),
         ("wiki_recall", actions.wiki_recall),
         ("hybrid_recall", actions.hybrid_recall),
         ("wiki_context", actions.wiki_context),
@@ -387,11 +389,16 @@ def _remember_read_options(session: QuerySession, text: str):
             elif candidate.get("kind") in {"statement", "question"}:
                 action, inp = "knowledge_read", {"unit_id": candidate.get("id", "")}
         options.append((action, inp, candidate.get("title", "")))
+        if candidate.get("project") and payload.get("navigation_only"):
+            for key in ("matches", "fields"):
+                for item in candidate.get(key, []):
+                    if isinstance(item, dict) and item.get("read_input"):
+                        options.append(("project_read", item["read_input"], item.get("path", item.get("source",""))))
     for evidence in payload.get("evidence", []):
         if isinstance(evidence, dict):
             options.append(("read_raw", {"locator": evidence.get("locator", "")}, payload.get("title", "")))
     for action, inp, title in options:
-        if action not in {"read_raw", "knowledge_read", "read_section", "wiki_context"}:
+        if action not in {"project_read", "read_raw", "knowledge_read", "read_section", "wiki_context"}:
             continue
         if tool_contracts.validate(inp, _TOOL_SCHEMAS[action]):
             continue
@@ -412,7 +419,7 @@ def execute_plan(session: QuerySession, plan: list[dict], is_continuation: bool 
         error = tool_contracts.validate(inp, _TOOL_SCHEMAS[action]) if isinstance(action, str) and action in _TOOL_SCHEMAS else "unknown action"
         if not error and action == "read_ref":
             option = session.read_options.get(inp["ref"])
-            if not isinstance(option, dict) or option.get("action") not in {"read_raw", "knowledge_read", "read_section", "wiki_context"}:
+            if not isinstance(option, dict) or option.get("action") not in {"project_read", "read_raw", "knowledge_read", "read_section", "wiki_context"}:
                 error = "unknown read ref; choose an issued ref"
             else:
                 action, inp = option["action"], option.get("input")
@@ -895,6 +902,8 @@ def _build_api_prompt(session: QuerySession, last_results: list, round_num: int,
     ]
     if session.access_fingerprint:
         parts.append("当前按部署授权查询。用hybrid_recall或knowledge_search定位，禁止Source索引、远程补取或猜测路径。仅按产物返回的available与read_input核对原文。")
+    else:
+        parts.append("本地既往工作、项目申报、讨论决定和成果查 project_search，query 用关键实体和主题，scope 可限项目目录，明确牵头单位用 lead 全称。角色未知和 unverified 只作线索。用 project_read 回读所给 ref，区分拟题、指南和提交版；项目材料不能替代 Raw。")
     if snap.get("slot_gaps"):
         parts.append(f"未覆盖槽位: {snap['slot_gaps']}")
     parts.append("工具input契约(JSON Schema): " + json.dumps(

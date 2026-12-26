@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish a committed WikiGraph source snapshot into the public Git repository."""
+"""Publish a committed ASKS source snapshot into the public Git repository."""
 from __future__ import annotations
 
 import argparse

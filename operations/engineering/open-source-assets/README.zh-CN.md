@@ -64,7 +64,15 @@ Markdown 版是默认在线阅读入口。PDF 保留用于下载和打印，不�
 
 *蓝色和橙色分别代表两篇论文，图中曲线仅作示意。* [查看 SVG 矢量图](docs/assets/ASKS-overview-zh-CN.svg)
 
-## v0.35.1 更新
+## v0.36.0 更新
+
+“这份申请最后交的是哪一版？和初稿相比改了什么？”用 `python3 .scripts/wg.py project-search '项目主题 年份'` 查找本地项目材料，再用 `python3 .scripts/wg.py project-read '<ref>'` 回读命中的片段。引用前请核对日期、版本和参与人的职责。[项目检索](operations/QUERY.md)在本地运行，公开模板不含实际项目。
+
+整理重复导出文件时，可先用 `python3 .scripts/wg.py retention scan` 盘点。扫描会保留原文件。确认保留副本和依赖关系后，可[按清单移入系统回收站](operations/TEMP_RETENTION.md#retention)。
+
+[摄入流程](operations/INGEST.md)现已完整保留会议恢复说明，修订已有文档时进入增量更新流程。写图校验失败后先释放连接，再恢复快照。
+
+### v0.35.1 系统概览
 
 上方的新图展示如何复用已有知识。[知识编译原理图](#为什么需要知识编译)展示这些知识如何从来源材料中逐步积累起来。
 
@@ -781,8 +789,8 @@ python3 .scripts/route.py --task query --query-stage start
 | `inbox/` | 已授权来源资料的本地接收边界 |
 | `slide-library/` | 可复用的幻灯片重建与组合工作区 |
 
-ASKS 是论文讨论的完整科学知识系统。部分内部路径和文档仍使用工程名称
-`WikiGraph`，反映科学知识图在整个系统中的核心地位。
+论文中的科学知识系统名为 ASKS（Agent-Native Scientific Knowledge System）。
+GitHub 仓库名为 `Ran-ASKS`。为兼容已有安装，部分存储路径仍保留 `WikiGraph`。
 
 ## 验证
 

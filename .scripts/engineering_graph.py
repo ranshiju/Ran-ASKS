@@ -889,7 +889,7 @@ def validate(nodes, edges, capabilities, contracts=(), verification=None, script
     warnings.extend(public_assets_drift())
     return failures, warnings
 def main():
-    parser=argparse.ArgumentParser(description='WikiRan 工程元图查询')
+    parser=argparse.ArgumentParser(description='ASKS 工程元图查询')
     sub=parser.add_subparsers(dest='command', required=True)
     pc=sub.add_parser('capability'); pc.add_argument('node'); pc.add_argument('--compact', action='store_true')
     pi=sub.add_parser('impact')

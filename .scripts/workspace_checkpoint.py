@@ -205,7 +205,7 @@ def _capture(source, destination, connections, *, quiescent, parent, workspace_i
     source = reject_link_components(Path(source).expanduser().absolute())
     destination = outside(destination, source)
     if not source.is_dir() or not (source / ".scripts").is_dir():
-        raise ValueError("Source must be a WikiGraph workspace")
+        raise ValueError("Source must be an ASKS workspace")
     if destination.exists():
         raise FileExistsError(f"Capture destination already exists: {destination}")
     git_preflight(source)

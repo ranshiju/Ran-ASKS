@@ -1,6 +1,6 @@
 """citation-guard — 回答引用核验 guard。
 
-借鉴 DSH 的 session log 不变量和 WikiGraph Batch 4 的 citation contract：
+借鉴 DSH 的 session log 不变量和 ASKS Batch 4 的 citation contract：
 - 跟踪所有成功的 read_raw 调用，记录 locator
 - 在 answer 决策时验证引用是否全部存在于已读来源
 - 不阻断回答，只标记核验状态（verified/unverified/no_citations）

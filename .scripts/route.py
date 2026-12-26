@@ -5,7 +5,7 @@ LLM 判断指令类型后,调本脚本截取对应规范 section,拼成 prompt�
 路由判断是语义任务(LLM 做);规范截取是机械任务(脚本做,原则4)。
 
 用法:
-  route.py --task ingest [--subproject admin|teaching|business] [--mode create|update|batch] [--content paper|other] [--source-kind ordinary|meeting] [--stage 1|2|3]
+  route.py --task ingest --subproject academic|admin|teaching|business|private [--mode create|update|batch] [--content paper|other] [--source-kind ordinary|meeting] [--stage 1|2|3]
   route.py --task query
   route.py --task query --query "列出我的出国经历" [--query-stage start|evidence|continue|answer] [--profile auto]
   route.py --task query --full   # 兼容审阅：输出完整 QUERY 规范
@@ -15,7 +15,7 @@ LLM 判断指令类型后,调本脚本截取对应规范 section,拼成 prompt�
   route.py --task scan
   route.py --task inbox  # 先运行 inbox_plan.py；按 manifest 分流，禁止直接猜 batch
   route.py --task hub
-  route.py --task build    # 建设:输出 WikiGraph 方法哲学与工程信息入口
+  route.py --task build    # 建设:输出 ASKS 方法哲学与工程信息入口
   route.py --task research # 研究:输出 RESEARCH 规范
   route.py --task frontier # 研究前沿:输出 FRONTIER 规范
   route.py --capability write --capability-profile academic # research 工作上下文内按需加载论文落笔能力
@@ -27,7 +27,7 @@ LLM 判断指令类型后,调本脚本截取对应规范 section,拼成 prompt�
 
 ingest 参数说明:
   --mode   create(默认)/update/batch
-  --content paper(默认,仅旧流程非inbox来源)/other(非论文,不拉研究方向段)
+  --content paper(仅 academic 普通来源默认)/other
   --source-kind ordinary(默认)/meeting；meeting 才派发会议预处理与会议建边规则
   --stage   1=编码/2=巩固/3=收尾(create 模式 3 stage 步进派发;update/batch 不切 stage)
   mode/content/stage 均由 LLM 语义判断后传入,脚本不读 log 推断。
@@ -56,7 +56,7 @@ QUERY_PROFILE_SECTIONS = {
     "fact": [],
     "enumeration": [],
     "relation": ["混合查询规则"],
-    "traceability": ["第四层"],
+    "traceability": [],
 }
 
 QUERY_STAGE_SECTIONS = {
@@ -92,20 +92,20 @@ USE_TASK_EXECUTION_DISCIPLINE = """--- 执行纪律（使用任务） ---
 """
 
 TASK_EXECUTION_BOUNDARY = """--- 任务执行边界（ingest/query） ---
-- 执行期间只读本次派发的规范段与程序 JSON 的 `prompt` 字段；除非报错或阻塞需调试，不读取脚本源码中的提示词模板。
+- 按本次派发的规范和程序任务声明读取输入、协议与诊断；除非报错或阻塞需调试，不读取脚本源码中的提示词模板。
 - 连续执行至完成条件；仅在完成、用户明确暂停或出现无法安全决定的真实阻塞时结束。中断时说明已完成范围、未完成校验、阻塞原因与所需输入；阶段切换、执行卡、`pipeline_plan`、`CONTINUE`、`next_action` 与中间输出均属内部流程，不中断。
 """
 
 INGEST_EXECUTION_SUPPLEMENT = """--- 摄入执行补充 ---
-- 当前 `create` stage 完成并落盘后，再调用下一 stage，直至 stage 3；不得由日志推断或跳过当前 stage。
-- 会议纪要或长文档全文只在首次 LLM 阅读时读取一次，并同步完成归类、命名与 wiki 编码；不为分类、纠错或建边重复阅读全文。
-- 编码落盘后仅运行一次 `ingest_check.py --graph`，以同时验证结构与图边；不要先重复运行无 `--graph` 的结构校验。
+- 按原事务推进。手动 create 各阶段落盘后重新路由，直至收尾。已有等价校验不重复运行。
+- 会议纪要或长文档可一次读完时，全文只在首次 LLM 阅读时读取一次。按任务分窗、补证或恢复时只读取必要范围。
+- 手动流程合并使用 `ingest_check.py --graph` 检查结构与图边。
 - 程序给出 prefill、骨架或语义槽模板时，直接按模板填写；不读取解析器源码反推格式。
 """
 
 EXPERIENCE_TRIGGER_NOTICE = """--- 轻量经验层（事件触发） ---
 - 先查 playbook；playbook 命中且未明确允许补充经验时，禁止调用 experience。
-- 仅在 playbook 未覆盖或存在策略/解析/写作/施工歧义时，运行 experience_recall.py recall，最多采纳 3 条；无命中立即继续主流程。
+- 仅在策略有歧义或遇到失败时按需运行 experience_recall.py recall，最多 3 条。按适用边界取舍，未命中直接继续。
 - 经验只提示策略，不是事实源；不得绕过 raw、schema、graph、stage guard 或回归。
 """
 
@@ -125,7 +125,7 @@ def engineering_context(task):
     if task not in capabilities:
         return ""
     if task == "build":
-        lines = ["[WikiGraph build 方法]"]
+        lines = ["[ASKS build 方法]"]
         lines.extend(f"- {item}" for item in capabilities[task].get("guardrails", []))
         return "\n".join(lines)
     return engineering_capability(nodes, capabilities, task, compact=True)
@@ -133,29 +133,20 @@ def engineering_context(task):
 # paper-only schema section: content != paper 时过滤掉
 PAPER_ONLY_SCHEMA = ["研究方向定位与 Hub Scope"]
 # 论文专属的 ingest section(content != paper 时移除)
-PAPER_ONLY_INGEST = ["引文节点", "auto-merge:引文节点自动吸收"]
-OPTIONAL_SECTIONS = {"会议纪要预处理", "引文节点", "auto-merge:引文节点自动吸收", "会议纪要 keyword", "简历摄入", "可疑确认", "混合查询规则"}
-
-# Stage-aware 段截断(避免 stage 1 派发超长段全量,只在指定阶段取前 N chars)。
-# 格式: (filepath, prefix) -> {stage_num: max_chars}
-# 取整(粗略指导,不精确): 1 个中文字符 ≈ 1 char(UTF-8 多字节按 char 计)。
-STAGE_TRUNCATE = {
-    ("operations/INGEST.md", "会议纪要预处理"): {1: 4000},  # stage 1 仅流水线核心
-    ("operations/INGEST.md", "阶段二"): {1: 3000},  # stage 1 不展开巩固细节
-}
+PAPER_ONLY_INGEST = {"引文节点(citation-only)", "auto-merge:引文节点自动吸收", "级联创建策略"}
+OPTIONAL_SECTIONS = {"会议纪要 keyword", "简历摄入", "可疑确认", "混合查询规则"}
 
 # ===== 映射表(壳:task → 该读的规范 section,前缀匹配) =====
 ROUTES = {
     "ingest": {
         "file": "operations/INGEST.md",
-        "needs_schema": True,
         "modes": {
             "create": {
                 "stages": [
                     # stage 1: 编码 (Encoding) — 读 raw 写 summary
                     {
                         "name": "编码 (Encoding)",
-                        "ingest": ["会话级总计划", "摄入操作类型", "阶段一", "长文动态颗粒度", "编码阶段最小读取", "通用 raw 路径约束",
+                        "ingest": ["会话级总计划", "摄入操作类型", "阶段一", "通用 raw 路径约束",
                                    "通用来源标记", "重要约束"],
                         "schema": ["页面类型", "Frontmatter 模板", "标准 section 结构"],
                     },
@@ -163,11 +154,9 @@ ROUTES = {
                     {
                         "name": "巩固 (Consolidation)",
                         "ingest": ["阶段二", "巩固模式", "节点类型",
-                                   "描述性短语校验", "graph.db 边格式", "引文节点",
+                                   "描述性短语校验", "graph.db 边格式", "引文节点(citation-only)",
                                    "auto-merge:引文节点自动吸收", "级联创建策略",
                                    "Raw 文档包节点与 Wiki 直连"],
-                        # 研究方向/keyword 的完整执行规则已由 INGEST「阶段二」派发；
-                        # 不重复加载 academic SCHEMA 同义段，避免弱模型在两份规则间漂移。
                         "schema": ["graph.db 边写作约束"],
                     },
                     # stage 3: 收尾 (Finalize) — log/check/自检
@@ -329,12 +318,8 @@ def extract_section(text, prefix):
     return (text[start:body_start] + body).rstrip()
 
 
-def load_sections(filepath, prefixes, optional=False, stage=None):
-    """从文件截取多个 section(前缀匹配)。返回 (命中列表, 未命中列表)。
-
-    stage: 当前 ingest stage 编号(1/2/3);用于应用 STAGE_TRUNCATE 截断规则,
-    避免 stage 1 派发超长段全量。
-    """
+def load_sections(filepath, prefixes):
+    """按 locator 读取完整章节。父节已包含的子节仍核验存在，只输出一次。"""
     if prefixes == []:
         return [], []
     p = REPO / filepath
@@ -345,21 +330,15 @@ def load_sections(filepath, prefixes, optional=False, stage=None):
         return [(filepath + " (全文)", text)], []
     hits = []
     misses = []
+    ranges = []
     for pf in prefixes:
         located = engineering_loc.read_markdown_query(filepath, pf)
         if located.get("ok"):
             content = located["content"]
-            # 应用 stage-aware 截断
-            truncate_cfg = STAGE_TRUNCATE.get((filepath, pf), {})
-            if stage in truncate_cfg:
-                max_chars = truncate_cfg[stage]
-                if len(content) > max_chars:
-                    note = (
-                        "\n\n<!-- [stage " + str(stage) + " 截断] 完整段 "
-                        + str(len(content)) + " chars; 此处仅取前 "
-                        + str(max_chars) + " chars。 -->\n"
-                    )
-                    content = content[:max_chars] + note
+            start, end = located["start_line"], located["end_line"]
+            if filepath.endswith("/SCHEMA.md") and any(a <= start and end <= b for a, b in ranges):
+                continue
+            ranges.append((start, end))
             label = (
                 f"{filepath}#{located['locator']} "
                 f"[L{located['start_line']}-L{located['end_line']}]"
@@ -439,32 +418,55 @@ def emit_query_profile(query, profiles, stage, output_format, subproject="", top
     return
 
 
-def filter_schema(schema_list, content):
-    """过滤 paper-only schema sections(content != paper 时移除)。"""
-    if content == "paper":
-        return schema_list
-    return [s for s in schema_list if s not in PAPER_ONLY_SCHEMA]
+def filter_schema(schema_list, content, subproject):
+    """各域的图约束标题不同，必须能定位到对应章节。"""
+    return [
+        "关系存储" if section == "graph.db 边写作约束" and subproject in {"teaching", "business"} else section
+        for section in schema_list if content == "paper" or section not in PAPER_ONLY_SCHEMA
+    ]
 
 
 def filter_ingest(ingest_list, content, subproject, source_kind):
-    """按内容、子项目和来源类型派发最小 ingest 规则包。"""
-    sections = list(ingest_list)
-    if content != "paper":
-        sections = [section for section in sections if section not in PAPER_ONLY_INGEST]
+    """同一入口只派发当前模式、来源与领域的完整章节。"""
+    encoding = "阶段一" in ingest_list
+    update = "更新模式" in ingest_list
+    graph_work = "阶段二" in ingest_list or update
+    batch = "批量摄入子流程" in ingest_list
+    if subproject == "private":
+        sections = ["private 领域"]
+        if update or batch:
+            sections.append("private 更新与核验")
+        if encoding or batch:
+            sections.append("private 新增口述")
+        elif not update:
+            sections.append("private 建图与收尾")
+        return sections
 
-    is_encoding = "阶段一" in sections
-    is_graph_work = "阶段二" in sections or "更新模式" in sections
-    if content != "paper" and (is_encoding or is_graph_work):
+    sections = [s for s in ingest_list if content == "paper" or s not in PAPER_ONLY_INGEST]
+    if encoding:
+        if content == "paper":
+            sections.extend(["编码阶段最小读取", "论文正文与证据"])
+        elif source_kind == "meeting":
+            sections.append("会议纪要预处理")
+        else:
+            sections.extend(["通用文档编码", "长文动态颗粒度"])
+        if subproject == "admin":
+            sections.append("行政导航")
+    if content != "paper" and source_kind == "ordinary" and (encoding or graph_work):
         sections.append("表格型清单与台账")
-    if is_encoding and source_kind == "meeting":
-        sections.append("会议纪要预处理")
-    if subproject == "academic":
+    if subproject == "academic" and (encoding or update or batch):
         sections.append("学术 raw 目录路径")
-    if source_kind == "meeting":
+        if encoding and content == "paper":
+            sections.append("论文 PDF 提取与恢复")
+    if source_kind == "meeting" and (encoding or graph_work or batch):
         sections.append("会议来源与 SR 约束")
-    if is_graph_work:
+        if update:
+            sections.append("会议更新与投影修复")
+    if update and source_kind == "ordinary" and content == "other":
+        sections.append("旧文档证据载体修复")
+    if graph_work:
         sections.extend(["通用图边约束", "核心导航判据"])
-        if subproject == "academic" and content == "paper":
+        if content == "paper":
             sections.append("学术图边关系")
         if source_kind == "meeting":
             sections.append("会议图边关系")
@@ -481,23 +483,13 @@ def resolve_ingest(route, args):
         print(f"ERROR: 未知 mode '{mode}'。可用: {list(modes.keys())}", file=sys.stderr)
         sys.exit(1)
 
-    mode_cfg = modes[mode]
-
-    # create 模式有 stages;update/batch 用固定 sections
-    if "stages" in mode_cfg:
-        stages = mode_cfg["stages"]
-        total = len(stages)
-        if args.stage:
-            si = args.stage - 1
-            if si < 0 or si >= total:
-                print(f"ERROR: stage {args.stage} 超范围(create 共 {total} 个 stage)", file=sys.stderr)
-                sys.exit(1)
-            selected = [(si, stages[si])]
-        else:
-            selected = list(enumerate(stages))
-        return selected, content, mode, total
-    else:
-        return None, content, mode, 0
+    config = modes[mode]
+    if mode == "create":
+        stages = config["stages"]
+        if not 1 <= args.stage <= len(stages):
+            sys.exit(f"ERROR: stage {args.stage} 超范围(create 共 {len(stages)} 个 stage)")
+        config = stages[args.stage - 1]
+    return config, content, mode
 
 
 def emit_ingest_context_warmup(args, content, mode, backend, output_format):
@@ -642,7 +634,7 @@ def main():
                     help="能力 profile（write: general/academic/academic-abstract/academic-manuscript；science-exhibit: create/discuss/resume；presentation: create/form-check/evidence-check/citation-redact）")
     ap.add_argument("--subproject", help="ingest 目标域或 query 范围；private 使用隔离图及本地 Agent，不继承公共 API backend")
     ap.add_argument("--mode", help="ingest 模式: create(默认)/update/batch")
-    ap.add_argument("--content", help="ingest 内容类型: paper(默认)/other")
+    ap.add_argument("--content", choices=["paper", "other"], help="ingest 内容类型: paper/other")
     ap.add_argument("--source-kind", choices=["ordinary", "meeting"], default="ordinary",
                     help="ingest 来源类型: ordinary(默认)/meeting")
     ap.add_argument("--stage", type=int, help="ingest create 模式的 stage: 1/2/3")
@@ -702,6 +694,8 @@ def main():
         if args.source_kind == "meeting" and args.content == "paper":
             print("ERROR: meeting 来源必须使用 --content other，不能派发论文模板。", file=sys.stderr)
             sys.exit(1)
+        if args.content == "paper" and args.subproject != "academic":
+            ap.error("论文模板仅适用于 academic，其他域使用 --content other")
         if (args.mode or "create") != "create" and args.stage is not None:
             print("ERROR: --stage 仅适用于 create ingest。", file=sys.stderr)
             sys.exit(1)
@@ -715,8 +709,9 @@ def main():
 
     # ===== ingest 特殊处理(stage 化) =====
     if args.task == "ingest":
-        selected_stages, content, mode, total_stages = resolve_ingest(route, args)
-        backend = agent_task.ingest_backend()
+        config, content, mode = resolve_ingest(route, args)
+        private = args.subproject == "private"
+        backend = "agent" if private else agent_task.ingest_backend()
         if args.context_warmup:
             try:
                 emit_ingest_context_warmup(
@@ -738,7 +733,7 @@ def main():
             backend_notice = ingest_backend_notice(stage=notice_stage)
         if backend_notice:
             print(f"[ingest 后端] {backend_notice}", file=sys.stderr)
-        if content == "paper" and args.subproject == "academic":
+        if content == "paper" and mode != "batch":
             if mode == "update":
                 print(
                     "[ingest 更新] 已有 Wiki 的局部修订按下方 update 卡增量执行：\n"
@@ -757,67 +752,36 @@ def main():
                     "Agent 按返回的 workspace 继续，API 由对应 adapter 执行；共享原校验与提交。",
                     file=sys.stderr,
                 )
-        if selected_stages:
-            print(f"[ingest stage] {len(selected_stages)} 个 stage (create 共 {total_stages})", file=sys.stderr)
-        elif mode == "batch":
-            print("[ingest batch] 每项完成编码后，以 inbox_ingest.py complete-batch 连续执行落位、"
-                  "API 受控语义、建图、校验和清理；不要为 batch 传 --stage。", file=sys.stderr)
+        if mode == "batch" and not private:
+            print("[ingest batch] 按各项事务 ID 续做，逐项核对提交回执。", file=sys.stderr)
+            if backend == "api" and content == "paper":
+                print("仅已用旧 prepare 准备的论文 API 批次可用 inbox_ingest.py complete-batch。", file=sys.stderr)
 
-        print("--- 工程上下文(按元图派发) ---")
-        print(engineering_context("ingest"))
-        print()
+        if private:
+            print("--- private 摄入 · 本地 Agent · 仅限 private/ ---")
+            print("所有输入、暂存、图、日志和备份留在域内。不得调用外部服务。")
+            if mode == "batch":
+                print("逐项区分新建和更新，各自使用私域事务与回执。")
+        else:
+            print("--- 工程上下文(按元图派发) ---")
+            print(engineering_context("ingest"))
         print(USE_TASK_EXECUTION_DISCIPLINE)
         print(TASK_EXECUTION_BOUNDARY)
-        print(EXPERIENCE_TRIGGER_NOTICE)
-        print(INGEST_EXECUTION_SUPPLEMENT)
-        all_hits = []
-        all_misses = []
+        if not private:
+            print(EXPERIENCE_TRIGGER_NOTICE)
+            if mode == "create" and args.stage == 1:
+                print(INGEST_EXECUTION_SUPPLEMENT)
+        if mode == "create":
+            total = len(route["modes"][mode]["stages"])
+            print(f"{'═' * 20} STAGE {args.stage}/{total}: {config['name']} {'═' * 20}\n")
 
-        if selected_stages:
-            # create 模式:按 stage 输出
-            for si, stage in selected_stages:
-                stage_num = si + 1
-                print(f"{'═' * 20} STAGE {stage_num}/{total_stages}: {stage['name']} {'═' * 20}\n")
-                main_sections = filter_ingest(stage["ingest"], content, args.subproject, args.source_kind)
-                schema_sections = filter_schema(stage["schema"], content)
-
-                hits, misses = load_sections(route["file"], main_sections, stage=stage_num)
-                all_hits.extend(hits)
-                required, optional = split_misses(misses)
-                all_misses.extend(required)
-                for f, miss in optional:
-                    print(f"WARN: 可选 section 未命中 {f} :: {miss}", file=sys.stderr)
-
-                if route.get("needs_schema") and args.subproject and schema_sections:
-                    schema_file = f"{args.subproject}/SCHEMA.md"
-                    sch_hits, sch_misses = load_sections(schema_file, schema_sections)
-                    all_hits.extend(sch_hits)
-                    required, optional = split_misses(sch_misses)
-                    all_misses.extend(required)
-                    for f, miss in optional:
-                        print(f"WARN: 可选 section 未命中 {f} :: {miss}", file=sys.stderr)
-                print()
-        else:
-            # update/batch 模式:固定 sections
-            mode_cfg = route["modes"][mode]
-            main_sections = filter_ingest(mode_cfg["sections"], content, args.subproject, args.source_kind)
-            schema_sections = filter_schema(mode_cfg["schema"], content)
-
-            hits, misses = load_sections(route["file"], main_sections)
-            all_hits.extend(hits)
-            required, optional = split_misses(misses)
-            all_misses.extend(required)
-            for f, miss in optional:
-                print(f"WARN: 可选 section 未命中 {f} :: {miss}", file=sys.stderr)
-
-            if route.get("needs_schema") and args.subproject and schema_sections:
-                schema_file = f"{args.subproject}/SCHEMA.md"
-                sch_hits, sch_misses = load_sections(schema_file, schema_sections, stage=None)  # update/batch 不切 stage
-                all_hits.extend(sch_hits)
-                required, optional = split_misses(sch_misses)
-                all_misses.extend(required)
-                for f, miss in optional:
-                    print(f"WARN: 可选 section 未命中 {f} :: {miss}", file=sys.stderr)
+        sections = config["ingest"] if mode == "create" else config["sections"]
+        main_sections = filter_ingest(sections, content, args.subproject, args.source_kind)
+        schema_sections = filter_schema(config["schema"], content, args.subproject)
+        all_hits, all_misses = load_sections(route["file"], main_sections)
+        schema_hits, schema_misses = load_sections(f"{args.subproject}/SCHEMA.md", schema_sections)
+        all_hits.extend(schema_hits)
+        all_misses.extend(schema_misses)
 
         # 输出
         for label, content_text in all_hits:
